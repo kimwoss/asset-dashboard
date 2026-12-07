@@ -204,15 +204,8 @@ def fetch_holdings(with_dividends: bool = True, today: Optional[date] = None) ->
         if not holdings:
             print("WARN: ★주식계좌 보유내역 없음")
             return {}
-        total = sum(h["value_krw"] for h in holdings)
-        msg = f"OK: 금융자산 {len(holdings)}건 총 {total/1e8:.2f}억"
-        if with_dividends:  # 배당을 스킵했으면 0원이라 적지 않는다 (오해 방지)
-            div = sum(h["div_krw"] for h in holdings)
-            div_net = sum(h["div_net_krw"] for h in holdings)
-            done = sum(v for h in holdings for v, k in zip(h["div_months"], h["div_kinds"]) if k == "actual")
-            msg += (f" · {year}년 배당 세전 {div/1e4:,.0f}만원 → 세후 {div_net/1e4:,.0f}만원"
-                    f" (확정 {done/1e4:,.0f}만 + 추정 {(div-done)/1e4:,.0f}만)")
-        print(msg)
+        # This reader also runs in a public repository; do not log totals.
+        print(f"OK: 금융자산 {len(holdings)}건 · 배당 {'포함' if with_dividends else '생략'}")
         return {"fx": round(fx, 2), "year": year, "holdings": holdings}
     except Exception as e:  # noqa: BLE001
         print(f"WARN: ★주식계좌 읽기 실패 ({type(e).__name__}: {e}) — 금융자산 탭 생략")

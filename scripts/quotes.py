@@ -280,9 +280,8 @@ def apply_live_prices(fin: Dict[str, Any], fx: Optional[float] = None, price_poi
             h["price_live"] = point.get("quote_state") != "awaiting"
             moved += 1
 
-    total = sum(h.get("value_krw") or 0 for h in holdings)
     fin["quotes_asof"] = asof
     fin["quotes_live"] = moved
     fin["quotes_pending"] = sum(p.get("quote_state") == "awaiting" for s, p in price_points.items() if s in by_sym)
-    print(f"OK: 평가액 재계산 {moved}건 (시트 유지 {kept}건) · 합계 {total/1e8:.2f}억")
+    print(f"OK: 평가액 재계산 {moved}건 (시트 유지 {kept}건)")
     return fin
