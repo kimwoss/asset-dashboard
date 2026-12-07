@@ -444,7 +444,7 @@ def main():
         "market": {"pending": sum(p.get("quote_state") == "awaiting" for p in q.values()),
                    "delayed": sum(p.get("quote_state") == "delayed" for p in points.values())},
         "accounts": accounts,
-        "financial_total": total,
+        "financial_total": sum(accounts.values()),
         "news": news,
         "checkpoint": checkpoint or None,
         # 시트 파생 블록. 새로 읽었거나(만료) 직전 발행본에서 물려받은 값. None이면 프론트가

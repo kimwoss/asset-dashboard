@@ -22,3 +22,54 @@ def test_failure_retains_previous_value_and_time():
 def test_empty_cache_is_reused():
     result, changed = read_block("news", lambda: [1], (), {"news": []}, {}, {}, datetime.now(timezone.utc), True)
     assert result == [] and not changed
+
+
+def test_live_main_publishes_aggregate_without_logging_value(tmp_path, capsys):
+    # Drive the real publication function with synthetic data and no provider or secret access.
+    import ast
+    import json
+    from pathlib import Path
+    from types import SimpleNamespace
+    from unittest.mock import patch
+
+    source = Path(__file__).resolve().parents[1] / "scripts" / "update_live.py"
+    scope = {key: SimpleNamespace() for key in (
+        "crypto_util", "sheets_holdings", "sheets_checkpoint", "sheets_fire",
+        "sheets_monthly", "sheets_yearly", "sheets_cities", "real_estate",
+        "sheets_sim", "sheets_review",
+    )}
+    for module, fn in (
+        ("sheets_checkpoint", "fetch_checkpoint"), ("sheets_fire", "fetch_fire_summary"),
+        ("sheets_monthly", "fetch_monthly"), ("sheets_yearly", "fetch_asset_history"),
+        ("sheets_cities", "fetch_cities"), ("real_estate", "fetch_real_estate"),
+        ("sheets_sim", "fetch_simulation"), ("sheets_review", "fetch_review"),
+    ):
+        setattr(scope[module], fn, lambda *a: None)
+    holdings = [
+        {"owner": "sample", "account": "demo", "value_krw": 987654300},
+        {"owner": "sample", "account": "demo", "value_krw": 210},
+    ]
+    scope["real_estate"].refresh_due = lambda *a: False
+    scope["sheets_holdings"].fetch_holdings = lambda: {"holdings": holdings}
+    scope["crypto_util"].get_passphrase = lambda: "synthetic"
+    scope["crypto_util"].encrypt_file = lambda source, dest, _: dest.write_bytes(b"synthetic")
+    scope.update(
+        datetime=datetime, KST=timezone.utc, json=json, os=SimpleNamespace(getenv=lambda *a: ""),
+        _US=[], _KR=[], _FX=[], _quotes=lambda *a: {}, _rows=lambda *a: [],
+        _load_prev=lambda: ({}, {}), _code_fingerprint=lambda: "test",
+        _fresh=lambda *a: True, read_block=lambda *a, **kw: (None, True),
+        _all_markets_closed=lambda: False, TTL_MIN={}, DATA_DIR=tmp_path,
+        fetch_account_performance=lambda _: {},
+    )
+    function = next(n for n in ast.parse(source.read_text()).body
+                    if isinstance(n, ast.FunctionDef) and n.name == "main")
+    exec(compile(ast.Module(body=[function], type_ignores=[]), str(source), "exec"), scope)
+    with patch.dict("sys.modules", {
+        "quotes": SimpleNamespace(_symbols=lambda _: {}, apply_live_prices=lambda fin, **kw: fin),
+        "market_quotes": SimpleNamespace(fetch_points=lambda _: {}),
+    }):
+        scope["main"]()
+    payload = json.loads((tmp_path / "live.json").read_text())
+    assert payload["financial_total"] == payload["accounts"]["sample|demo"] == 987654510
+    assert (tmp_path / "live.enc").exists()
+    assert "9.88억" not in capsys.readouterr().out
