@@ -340,11 +340,10 @@ def main():
             fin["account_performance"] = fetch_account_performance(fin)
         except Exception as error:
             print(f"WARN: account market moves unavailable ({type(error).__name__})")
-    accounts, total = {}, 0
+    accounts = {}
     for h in fin.get("holdings", []):
         key = f"{h['owner']}|{h['account']}"
         accounts[key] = accounts.get(key, 0) + h["value_krw"]
-        total += h["value_krw"]
 
     if not us and not fx and not accounts:
         raise SystemExit("실시간 데이터가 하나도 없음 — 중단 (빈 live.enc 방지)")
@@ -495,7 +494,7 @@ def main():
     sheet_ok = sum(1 for x in (financial, fire, monthly, asset_history, liabilities,
                                spending, cities, officetel, simulation, review) if x)
     print(f"OK: live.enc — 미국 {len(us)}건 · 국내 {len(kr)}건 · 환율 {len(fx)}건 · "
-          f"계좌 {len(accounts)}개 {total/1e8:.2f}억 · 뉴스 {len(news)}건 · "
+          f"계좌 {len(accounts)}개 · 뉴스 {len(news)}건 · "
           f"체크포인트 {cp_label} · 시트블록 {sheet_ok}/10 ({now:%H:%M} KST)")
     print(f"    조회 {len(refetched)}건 {refetched} · 재사용 {len(reused)}건 {reused}")
 

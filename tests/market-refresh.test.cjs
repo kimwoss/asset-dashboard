@@ -3,12 +3,17 @@ const {refreshGap}=require('../src/js/06-refresh-policy.js');
 const {quoteSourceLabel,dataHealth}=require('../src/js/05-data-health.js');
 test('briefing polls at 30 seconds during KR and US openings, across DST',()=>{
   for(const t of ['2026-11-20T00:00:01Z','2026-11-20T14:30:01Z','2026-07-20T13:30:01Z'])assert.equal(refreshGap(Date.parse(t)),30000);
-  assert.equal(refreshGap(Date.parse('2026-11-20T00:00:01Z'),'overview'),60000);
+  for (const tab of ['overview', 'financial']) {
+    assert.equal(refreshGap(Date.parse('2026-11-20T00:00:01Z'),tab),30000);
+    assert.equal(refreshGap(Date.parse('2026-11-20T14:30:01Z'),tab),30000);
+    assert.equal(refreshGap(Date.parse('2026-11-21T12:00:00Z'),tab),60000);
+  }
+  assert.equal(refreshGap(Date.parse('2026-11-20T00:00:01Z'),'spending'),60000);
   assert.equal(refreshGap(Date.parse('2026-11-21T12:00:00Z')),60000);
 });
 test('KB Friday window accelerates polling before the market opens',()=>{
   assert.equal(refreshGap(Date.parse('2026-11-19T23:00:01Z')),30000);
-  assert.equal(refreshGap(Date.parse('2026-11-19T23:00:01Z'),'overview'),60000);
+  assert.equal(refreshGap(Date.parse('2026-11-19T23:00:01Z'),'overview'),30000);
 });
 test('actual trade time, source and pending/delayed states remain visible',()=>{
   const label=quoteSourceLabel({price_at:'2026-11-20T09:31:00-05:00',price_kind:'intraday',source:'Yahoo Finance',quote_state:'delayed'});
@@ -46,4 +51,21 @@ test('a transient connection error preserves the last publication without renewi
   const first=await c.loadLive('demo');fail=true;const last=await c.loadLive('demo');
   assert.equal(last.real_estate.assets[0].value_krw,first.real_estate.assets[0].value_krw);
   assert.equal(last.updated_iso,first.updated_iso);assert.equal(last._connection_error,true);
+});
+
+test('auto live refresh does not wait for a failing daily snapshot',async()=>{
+  const runtime=fs.readFileSync('src/js/90-runtime.js','utf8');
+  const fragment=runtime.slice(runtime.indexOf('  const refreshSnapshot ='),runtime.indexOf('  rb.addEventListener("click", () => refreshAll(false));'));
+  const c=vm.createContext({Date,Math,setTimeout:fn=>fn(),rb:{disabled:false,classList:{add(){},remove(){}}},
+    appPassphrase:'test-only',baseSnap:{updated_at:'old'},histText:'old-history'});
+  vm.runInContext(`let lastLoad=0,lastSnapshotAttempt=0,snapshotRequest=null,rendered=0;
+    let rejectSnapshot;
+    const loadData=()=>new Promise((_,reject)=>{rejectSnapshot=reject;});
+    const render=async()=>{rendered++; return "live";};`+fragment,c);
+  await vm.runInContext('refreshAll(true)',c);
+  assert.equal(vm.runInContext('rendered',c),1);
+  const settling=vm.runInContext('rejectSnapshot(Error("offline")); snapshotRequest',c);
+  assert.equal(await settling,false);
+  assert.equal(c.baseSnap.updated_at,'old');
+  assert.equal(c.histText,'old-history');
 });

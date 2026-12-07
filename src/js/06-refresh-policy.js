@@ -9,6 +9,7 @@ function refreshGap(now = Date.now(), tab = "checkpoint") {
   const active = (weekday(kr) && minute(kr) >= 540 && minute(kr) <= 940)
     || (weekday(us) && minute(us) >= 570 && minute(us) <= 970);
   const kbWindow = kr.weekday === "Fri" && minute(kr) >= 479 && minute(kr) < 570;
-  return tab === "checkpoint" ? (active || kbWindow ? 30_000 : 60_000) : active || kbWindow ? 60_000 : 300_000;
+  const liveTab = ["checkpoint", "overview", "financial"].includes(tab);
+  return liveTab ? (active || kbWindow ? 30_000 : 60_000) : active || kbWindow ? 60_000 : 300_000;
 }
 if (typeof module !== "undefined" && module.exports) module.exports = { refreshGap };

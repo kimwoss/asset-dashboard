@@ -122,5 +122,10 @@ def fetch_points(symbols, daily=None, now=None):
         if previous and previous.get("asof") and point["asof"] < previous["asof"]:
             continue
         out[symbol] = point
+    # Public Actions diagnostics: report age, not holdings, prices or values.
+    ages = [max(0, int((now - at).total_seconds())) for p in out.values()
+            if p.get("price_kind") == "intraday" and (at := stamp(p.get("price_at"))) is not None]
+    delayed = sum(p.get("quote_state") == "delayed" for p in out.values())
+    print(f"INFO: live_quote_health delayed={delayed} max_age_seconds={max(ages) if ages else 'n/a'}")
     print(f"OK: 거래시각 확인 {len(out)}/{len(symbols)}종목 · 장중 {sum(p['price_kind']=='intraday' for p in out.values())} · 개장시세 대기 {sum(p['quote_state']=='awaiting' for p in out.values())}")
     return out
