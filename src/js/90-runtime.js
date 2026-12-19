@@ -122,7 +122,7 @@ function applyLive(snap, live) {
   // prev_* (전일·전월·전년 기준)도 30분 잡이 싣는다 — 종전엔 일별 스냅샷에만 있어
   // 달이 바뀐 날 아침(일별 잡 전)에 '전월'이 지지난달을 가리켰다.
   for (const k of ["financial", "fire", "monthly", "asset_history", "liabilities",
-                   "spending", "cities", "officetel", "simulation", "review",
+                   "spending", "cities", "officetel", "simulation", "review", "family",
                    "prev_day", "prev_month", "prev_year"])
     if (presentValue(live, k)) snap[k] = live[k];
   // Keep a corrected snapshot when the live annual block is older.
@@ -481,6 +481,8 @@ async function render({ skipUnchanged = false } = {}) {
   renderOfficetel(snap.officetel);
   renderAccountMoves(snap.financial);
   renderReview(snap.review);
+  try { renderFamily(snap.family, { failed: live?._status?.family?.state === "error" }); }
+  catch (_) { renderFamily(null, { failed: true }); }
   // 브리핑 맨 위 금융자산 — 현재값은 실시간, 전일은 history, 전월·전년은 asset_history
   renderCheckpoint(snap.checkpoint,
     finTodayHtml(snap.financial, finDailyByOwner(histText, todayKST), snap.asset_history));

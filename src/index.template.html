@@ -113,6 +113,7 @@
   <button class="tab" role="tab" aria-selected="false" data-tab="review" aria-label="연간 리뷰"><span class="t-full">연간 리뷰</span><span class="t-short" aria-hidden="true">리뷰</span></button>
   <button class="tab" role="tab" aria-selected="false" data-tab="cities" aria-label="후보 도시"><span class="t-full">후보 도시</span><span class="t-short" aria-hidden="true">도시</span></button>
   <button class="tab" role="tab" aria-selected="false" data-tab="officetel" aria-label="다음 후보집"><span class="t-full">다음 후보집</span><span class="t-short" aria-hidden="true">후보집</span></button>
+  <button class="tab" role="tab" aria-selected="false" data-tab="family" aria-label="양가관리"><span class="t-full">양가관리</span><span class="t-short" aria-hidden="true">양가관리</span></button>
 </nav>
 <div id="readprog" aria-hidden="true"><i></i></div>
 <button id="finder-fab" type="button" hidden aria-haspopup="dialog" aria-expanded="false" aria-controls="finder">
@@ -340,6 +341,14 @@
     <h2>월별 추억</h2>
     <div id="review-months"></div>
   </section>
+</div>
+
+<div id="tab-family" style="display:none">
+  <div class="fl-head">
+    <div><h2>양가관리</h2><p id="fl-status" class="goal-sub" role="status" aria-live="polite">장부 연결 대기 중</p></div>
+    <label class="fl-year-label">조회 연도 <select id="fl-year" aria-label="양가관리 조회 연도" disabled></select></label>
+  </div>
+  <div id="fl-body"><section class="card"><p class="note">양가관리 장부를 불러오는 중입니다.</p></section></div>
 </div>
 
 <div id="tab-checkpoint">

@@ -1307,3 +1307,65 @@ header h1.brand-lockup::before { font-size:9px; line-height:1.2; font-weight:600
 @media (max-width:760px) {
   .fortune-person .fortune-body, .fortune-close .fortune-body { font-size:15px; line-height:1.9; }
 }
+
+/* Family ledger — two equal households, compact mobile summary, shared theme. */
+#tab-family { min-width:0; }
+#tab-family .fl-head { display:flex; align-items:flex-start; gap:12px; justify-content:space-between; margin:4px 0 14px; }
+#tab-family .fl-head h2 { font-size:var(--fs-h1); margin:0 0 5px; }
+#tab-family .fl-head p { margin:0; }
+#tab-family .fl-year-label { display:flex; gap:8px; align-items:center; color:var(--ink-2); font-size:var(--fs-cap); white-space:nowrap; }
+#fl-year { min-height:42px; padding:8px 12px; color:var(--ink-1); background:var(--surface-1); border:1px solid var(--border); border-radius:var(--r-sm); font:inherit; }
+#tab-family .fl-projection { color:var(--warn); font-size:var(--fs-cap); padding:10px 12px; border-radius:var(--r-sm); background:var(--warn-bg); margin:0 0 14px; }
+#tab-family .fl-metrics, #tab-family .fl-grid { display:grid; gap:12px; grid-template-columns:repeat(2,minmax(0,1fr)); }
+#tab-family .fl-metrics { grid-template-columns:repeat(4,minmax(0,1fr)); margin-bottom:14px; }
+#tab-family .fl-metric { padding:15px; min-width:0; background:var(--surface-1); border:1px solid var(--border); border-radius:var(--r); display:flex; flex-direction:column; gap:7px; }
+#tab-family .fl-metric span, #tab-family small { color:var(--ink-2); font-size:var(--fs-cap); }
+#tab-family .fl-metric strong { font-size:clamp(21px,2.9vw,30px); line-height:1.15; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+#tab-family .fl-metric small { line-height:1.4; }
+#tab-family .fl-side { min-width:0; }
+#tab-family .fl-section-head { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; flex-wrap:wrap; }
+#tab-family .fl-section-head h2 { margin:0; }
+#tab-family .fl-tag { color:var(--ink-2); font-size:var(--fs-micro); background:var(--page); padding:5px 9px; border-radius:var(--r-pill); }
+#tab-family .fl-side-top { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:14px 0; }
+#tab-family .fl-side-top>div { min-width:0; padding:12px; border-radius:var(--r-sm); background:var(--accent-bg); }
+#tab-family .fl-side-top strong { display:block; font-size:var(--fs-num-lg); margin-top:5px; line-height:1.2; overflow-wrap:anywhere; }
+#tab-family .fl-progress-label { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px; color:var(--ink-2); font-size:var(--fs-cap); margin:8px 0 5px; }
+#tab-family .fl-track { height:6px; border-radius:6px; background:var(--grid); overflow:hidden; margin-bottom:12px; }
+#tab-family .fl-track i { display:block; height:100%; background:var(--accent); border-radius:6px; }
+#tab-family .fl-track .fl-over { background:var(--neg); }
+#tab-family .fl-pairs { margin-top:8px; }
+#tab-family .fl-pair { display:flex; align-items:baseline; justify-content:space-between; gap:10px; padding:8px 0; border-bottom:1px solid var(--border); font-size:var(--fs-body); }
+#tab-family .fl-pair:last-child { border-bottom:0; }
+#tab-family .fl-pair span { color:var(--ink-2); min-width:0; }
+#tab-family .fl-pair b { text-align:right; min-width:0; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+#tab-family .fl-person { border:1px solid var(--border); border-radius:var(--r-sm); padding:14px; min-width:0; }
+#tab-family .fl-person h3 { font-size:var(--fs-h3); margin:0 0 10px; }
+#tab-family .fl-person-main { display:flex; align-items:baseline; gap:8px; justify-content:space-between; padding-bottom:8px; }
+#tab-family .fl-person-main span { color:var(--ink-2); font-size:var(--fs-cap); }
+#tab-family .fl-person-main strong { font-size:var(--fs-num-lg); text-align:right; overflow-wrap:anywhere; }
+#tab-family .fl-events { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; margin:10px 0; }
+#tab-family .fl-events>div { background:var(--page); border-radius:var(--r-sm); padding:8px 6px; display:flex; flex-direction:column; gap:4px; min-width:0; }
+#tab-family .fl-events span { font-size:var(--fs-micro); color:var(--ink-2); }
+#tab-family .fl-events b { font-size:var(--fs-body); overflow-wrap:anywhere; }
+#tab-family .fl-events small { font-size:var(--fs-micro); overflow-wrap:anywhere; }
+#tab-family .fl-neg { color:var(--neg); }
+#tab-family .fl-record { display:grid; grid-template-columns:90px minmax(0,1fr) auto; align-items:center; gap:12px; padding:12px 0; border-bottom:1px solid var(--border); }
+#tab-family .fl-record:last-child { border-bottom:0; }
+#tab-family .fl-record time { color:var(--ink-2); font-size:var(--fs-cap); }
+#tab-family .fl-record small { display:block; margin-top:4px; }
+#tab-family .fl-record strong { text-align:right; overflow-wrap:anywhere; }
+#tab-family .fl-empty { text-align:center; color:var(--ink-muted); padding:24px 0; }
+#tab-family .fl-rules summary { font-weight:700; cursor:pointer; font-size:var(--fs-h2); }
+#tab-family .fl-rules>div { padding:12px 0; border-bottom:1px solid var(--border); }
+#tab-family .fl-rules>div:last-child { border:0; }
+#tab-family .fl-rules h3 { margin:0 0 5px; font-size:var(--fs-h3); }
+#tab-family .fl-rules p { color:var(--ink-2); margin:0; line-height:1.65; }
+@media (max-width:750px) {
+  #tab-family .fl-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  #tab-family .fl-grid { grid-template-columns:minmax(0,1fr); gap:10px; }
+  #tab-family .fl-metric { padding:12px; }
+  #tab-family .fl-head { align-items:flex-start; }
+  #tab-family .fl-year-label { flex-direction:column; gap:3px; }
+  #tab-family .fl-record { grid-template-columns:minmax(0,1fr) auto; gap:5px 10px; }
+  #tab-family .fl-record time { grid-column:1/-1; }
+}

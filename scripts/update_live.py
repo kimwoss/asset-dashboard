@@ -40,6 +40,7 @@ import sheets_cities
 import sheets_officetel
 import sheets_sim
 import sheets_review
+import sheets_family
 import sheets_yearly
 import sheets_annual
 import real_estate
@@ -85,6 +86,7 @@ TTL_MIN = {
     # ── T4 3시간 — 사람이 손댈 때만 바뀐다 ────────────────────────────────
     "cities":         30,   # 🌍이주 대시보드 — 원본 수식·현지 물가 변경도 반영
     "review":        180,   # 연간 리뷰
+    "family":         15,   # 별도 비공개 양가관리 장부
 }
 # 등급을 나누는 기준은 '얼마나 자주 바뀌는가'가 아니라 **'얼마나 어긋나도 되는가'**다.
 # 부동산 KB시세는 주 1회(금)만 바뀌므로 일별 잡(update.yml)이 맡고 여기엔 없다.
@@ -415,6 +417,7 @@ def main():
     annual_flow   = _block("annual_flow", lambda _d: sheets_annual.fetch_annual_flow(), now.date())
     simulation    = _block("simulation", sheets_sim.fetch_simulation)
     review        = _block("review", sheets_review.fetch_review)
+    family        = _block("family", sheets_family.fetch_family)
 
     # 생활비 = 가계부(시각화) + 은퇴 계획(참조.연간 생활비). 한 블록으로 묶어 수명을 함께 관리한다.
     spending = _block("spending", lambda d: {
@@ -461,6 +464,7 @@ def main():
         "officetel": officetel or None,
         "simulation": simulation or None,
         "review": review or None,
+        "family": family or None,
         # KPI 델타 기준 — 일별 스냅샷에만 있어 하루 한 번 바뀌던 것을 30분 잡으로 옮겼다
         # 블록을 제 이름으로도 싣는다 — _block은 수명이 남으면 prev.get("baselines")를
         # 물려주는데, 결과를 prev_* 세 키로 흩어 담기만 하면 물려받을 원본이 없어

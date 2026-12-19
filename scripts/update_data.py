@@ -26,6 +26,7 @@ import sheets_cities
 import sheets_officetel
 import sheets_sim
 import sheets_review
+import sheets_family
 import sheets_yearly
 import sheets_annual
 
@@ -418,6 +419,7 @@ def main():
     # 은퇴 100세 지도 (시뮬레이션) · 우리 부부 연간 리뷰 (연간리뷰). 실패 시 {} → 탭만 생략.
     simulation = sheets_sim.fetch_simulation()
     review = sheets_review.fetch_review()
+    family = sheets_family.fetch_family()
 
     # 전일·전월·전년 기준값 — KPI 3종(순자산·총자산·부채)의 대비 표기용.
     # history.csv를 다시 쓰기 전에 읽어야 한다. 전년은 ★연도별자산 작년 열(asset_history.totals.y1).
@@ -456,6 +458,7 @@ def main():
         "officetel": officetel,
         "simulation": simulation,
         "review": review,
+        "family": family,
         "prev_day": prev_day,
         "prev_month": prev_month,
         "prev_year": prev_year,

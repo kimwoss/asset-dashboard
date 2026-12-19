@@ -1331,6 +1331,68 @@ header h1.brand-lockup::before { font-size:9px; line-height:1.2; font-weight:600
 @media (max-width:760px) {
   .fortune-person .fortune-body, .fortune-close .fortune-body { font-size:15px; line-height:1.9; }
 }
+
+/* Family ledger — two equal households, compact mobile summary, shared theme. */
+#tab-family { min-width:0; }
+#tab-family .fl-head { display:flex; align-items:flex-start; gap:12px; justify-content:space-between; margin:4px 0 14px; }
+#tab-family .fl-head h2 { font-size:var(--fs-h1); margin:0 0 5px; }
+#tab-family .fl-head p { margin:0; }
+#tab-family .fl-year-label { display:flex; gap:8px; align-items:center; color:var(--ink-2); font-size:var(--fs-cap); white-space:nowrap; }
+#fl-year { min-height:42px; padding:8px 12px; color:var(--ink-1); background:var(--surface-1); border:1px solid var(--border); border-radius:var(--r-sm); font:inherit; }
+#tab-family .fl-projection { color:var(--warn); font-size:var(--fs-cap); padding:10px 12px; border-radius:var(--r-sm); background:var(--warn-bg); margin:0 0 14px; }
+#tab-family .fl-metrics, #tab-family .fl-grid { display:grid; gap:12px; grid-template-columns:repeat(2,minmax(0,1fr)); }
+#tab-family .fl-metrics { grid-template-columns:repeat(4,minmax(0,1fr)); margin-bottom:14px; }
+#tab-family .fl-metric { padding:15px; min-width:0; background:var(--surface-1); border:1px solid var(--border); border-radius:var(--r); display:flex; flex-direction:column; gap:7px; }
+#tab-family .fl-metric span, #tab-family small { color:var(--ink-2); font-size:var(--fs-cap); }
+#tab-family .fl-metric strong { font-size:clamp(21px,2.9vw,30px); line-height:1.15; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+#tab-family .fl-metric small { line-height:1.4; }
+#tab-family .fl-side { min-width:0; }
+#tab-family .fl-section-head { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; flex-wrap:wrap; }
+#tab-family .fl-section-head h2 { margin:0; }
+#tab-family .fl-tag { color:var(--ink-2); font-size:var(--fs-micro); background:var(--page); padding:5px 9px; border-radius:var(--r-pill); }
+#tab-family .fl-side-top { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:14px 0; }
+#tab-family .fl-side-top>div { min-width:0; padding:12px; border-radius:var(--r-sm); background:var(--accent-bg); }
+#tab-family .fl-side-top strong { display:block; font-size:var(--fs-num-lg); margin-top:5px; line-height:1.2; overflow-wrap:anywhere; }
+#tab-family .fl-progress-label { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px; color:var(--ink-2); font-size:var(--fs-cap); margin:8px 0 5px; }
+#tab-family .fl-track { height:6px; border-radius:6px; background:var(--grid); overflow:hidden; margin-bottom:12px; }
+#tab-family .fl-track i { display:block; height:100%; background:var(--accent); border-radius:6px; }
+#tab-family .fl-track .fl-over { background:var(--neg); }
+#tab-family .fl-pairs { margin-top:8px; }
+#tab-family .fl-pair { display:flex; align-items:baseline; justify-content:space-between; gap:10px; padding:8px 0; border-bottom:1px solid var(--border); font-size:var(--fs-body); }
+#tab-family .fl-pair:last-child { border-bottom:0; }
+#tab-family .fl-pair span { color:var(--ink-2); min-width:0; }
+#tab-family .fl-pair b { text-align:right; min-width:0; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+#tab-family .fl-person { border:1px solid var(--border); border-radius:var(--r-sm); padding:14px; min-width:0; }
+#tab-family .fl-person h3 { font-size:var(--fs-h3); margin:0 0 10px; }
+#tab-family .fl-person-main { display:flex; align-items:baseline; gap:8px; justify-content:space-between; padding-bottom:8px; }
+#tab-family .fl-person-main span { color:var(--ink-2); font-size:var(--fs-cap); }
+#tab-family .fl-person-main strong { font-size:var(--fs-num-lg); text-align:right; overflow-wrap:anywhere; }
+#tab-family .fl-events { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; margin:10px 0; }
+#tab-family .fl-events>div { background:var(--page); border-radius:var(--r-sm); padding:8px 6px; display:flex; flex-direction:column; gap:4px; min-width:0; }
+#tab-family .fl-events span { font-size:var(--fs-micro); color:var(--ink-2); }
+#tab-family .fl-events b { font-size:var(--fs-body); overflow-wrap:anywhere; }
+#tab-family .fl-events small { font-size:var(--fs-micro); overflow-wrap:anywhere; }
+#tab-family .fl-neg { color:var(--neg); }
+#tab-family .fl-record { display:grid; grid-template-columns:90px minmax(0,1fr) auto; align-items:center; gap:12px; padding:12px 0; border-bottom:1px solid var(--border); }
+#tab-family .fl-record:last-child { border-bottom:0; }
+#tab-family .fl-record time { color:var(--ink-2); font-size:var(--fs-cap); }
+#tab-family .fl-record small { display:block; margin-top:4px; }
+#tab-family .fl-record strong { text-align:right; overflow-wrap:anywhere; }
+#tab-family .fl-empty { text-align:center; color:var(--ink-muted); padding:24px 0; }
+#tab-family .fl-rules summary { font-weight:700; cursor:pointer; font-size:var(--fs-h2); }
+#tab-family .fl-rules>div { padding:12px 0; border-bottom:1px solid var(--border); }
+#tab-family .fl-rules>div:last-child { border:0; }
+#tab-family .fl-rules h3 { margin:0 0 5px; font-size:var(--fs-h3); }
+#tab-family .fl-rules p { color:var(--ink-2); margin:0; line-height:1.65; }
+@media (max-width:750px) {
+  #tab-family .fl-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  #tab-family .fl-grid { grid-template-columns:minmax(0,1fr); gap:10px; }
+  #tab-family .fl-metric { padding:12px; }
+  #tab-family .fl-head { align-items:flex-start; }
+  #tab-family .fl-year-label { flex-direction:column; gap:3px; }
+  #tab-family .fl-record { grid-template-columns:minmax(0,1fr) auto; gap:5px 10px; }
+  #tab-family .fl-record time { grid-column:1/-1; }
+}
 </style>
 <script>
   /* 저장된 수동 테마를 렌더 전에 즉시 적용 — 깜빡임(FOUC) 방지 */
@@ -1422,6 +1484,7 @@ header h1.brand-lockup::before { font-size:9px; line-height:1.2; font-weight:600
   <button class="tab" role="tab" aria-selected="false" data-tab="review" aria-label="연간 리뷰"><span class="t-full">연간 리뷰</span><span class="t-short" aria-hidden="true">리뷰</span></button>
   <button class="tab" role="tab" aria-selected="false" data-tab="cities" aria-label="후보 도시"><span class="t-full">후보 도시</span><span class="t-short" aria-hidden="true">도시</span></button>
   <button class="tab" role="tab" aria-selected="false" data-tab="officetel" aria-label="다음 후보집"><span class="t-full">다음 후보집</span><span class="t-short" aria-hidden="true">후보집</span></button>
+  <button class="tab" role="tab" aria-selected="false" data-tab="family" aria-label="양가관리"><span class="t-full">양가관리</span><span class="t-short" aria-hidden="true">양가관리</span></button>
 </nav>
 <div id="readprog" aria-hidden="true"><i></i></div>
 <button id="finder-fab" type="button" hidden aria-haspopup="dialog" aria-expanded="false" aria-controls="finder">
@@ -1649,6 +1712,14 @@ header h1.brand-lockup::before { font-size:9px; line-height:1.2; font-weight:600
     <h2>월별 추억</h2>
     <div id="review-months"></div>
   </section>
+</div>
+
+<div id="tab-family" style="display:none">
+  <div class="fl-head">
+    <div><h2>양가관리</h2><p id="fl-status" class="goal-sub" role="status" aria-live="polite">장부 연결 대기 중</p></div>
+    <label class="fl-year-label">조회 연도 <select id="fl-year" aria-label="양가관리 조회 연도" disabled></select></label>
+  </div>
+  <div id="fl-body"><section class="card"><p class="note">양가관리 장부를 불러오는 중입니다.</p></section></div>
 </div>
 
 <div id="tab-checkpoint">
@@ -4470,6 +4541,7 @@ const FD_ALIAS = {
   review:     "추억 베스트 1년 리뷰",
   cities:     "해외 도시 은퇴지 생활비",
   officetel:  "오피스텔 매물 집 전세 월세 후보",
+  family:     "양가 부모님 생신 방문 숙박 검진 용돈 지원금 효도 이월",
 };
 
 function initFinder() {
@@ -4733,6 +4805,93 @@ function initTabs() {
     }
   });
 }
+
+/* Private family ledger — read-only view of the encrypted sheet projection. */
+function renderFamily(family, status = {}) {
+  const el = document.getElementById("fl-body");
+  const select = document.getElementById("fl-year");
+  const label = document.getElementById("fl-status");
+  if (!el || !select || !label) return;
+  const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const money = v => typeof v === "number" && Number.isFinite(v)
+    ? (v / 10000).toLocaleString("ko-KR", { maximumFractionDigits: 4 }) + "만원" : "—";
+  const num = v => Number.isFinite(v) ? v.toLocaleString("ko-KR") : "—";
+  const sum = (rows, idx) => rows.reduce((a,r) => a+(Number.isFinite(r[idx])?r[idx]:0),0);
+  const negative = v => v < 0 ? " fl-neg" : "";
+  if (!family || !Array.isArray(family.settings) || !family.settings.length) {
+    label.textContent = status.failed ? "장부 조회 실패 · 다시 자동 갱신됩니다." : "장부 연결 대기 중";
+    select.disabled = true;
+    el.innerHTML = '<section class="card"><h3>아직 동기화된 내역이 없어요.</h3><p class="note">장부 연결이 완료되면 금액과 방문 현황이 이곳에 표시됩니다.</p></section>';
+    return;
+  }
+  const yearNow = Number(new Intl.DateTimeFormat("en", { timeZone:"Asia/Seoul", year:"numeric" }).format(new Date()));
+  const years = family.settings.map(r=>r[0]);
+  const old = Number(select.value);
+  const active = years.includes(old) ? old : years.includes(yearNow) ? yearNow : years.find(y=>y>=yearNow) ?? years[years.length-1];
+  select.innerHTML = years.map(y=>'<option value="'+esc(y)+'">'+esc(y)+'년</option>').join("");
+  select.value = String(active);
+  select.disabled = false;
+  const receivedAt = new Date(family.as_of);
+  const validTime = Number.isFinite(receivedAt.getTime());
+  const stale = !validTime || Date.now()-receivedAt.getTime()>90*60000;
+  label.textContent = (status.failed ? "최신 조회 실패 · 직전 자료" : stale ? "갱신 지연 · 직전 자료" : "구글 장부 연동 · 읽기 전용")
+    + (validTime ? " · "+receivedAt.toLocaleString("ko-KR",{timeZone:"Asia/Seoul",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false})+" 기준" : "");
+  function display() {
+    const y = Number(select.value);
+    const conf = family.settings.find(r=>r[0]===y);
+    const supports = family.support.filter(r=>r[0]===y);
+    const visits = family.visits.filter(r=>r[0]===y);
+    const health = family.health.filter(r=>r[0]<=y && y<=r[1]);
+    const eventAmounts = family.events?.[String(y)] || {};
+    const bonus = family.bonus?.[String(y)] || {};
+    const records = family.records?.[String(y)] || [];
+    const total = sum(supports,2)+sum(supports,3), paid=sum(supports,4), remaining=sum(supports,5);
+    const potential = y>yearNow || (yearNow<years[0] && y===years[0]);
+    const fields = [["생신",1],["어버이날",2],["설",3],["추석",4]];
+    const card = (name, value, note, neg=false) => '<div class="fl-metric"><span>'+esc(name)+'</span><strong class="'+(neg?'fl-neg':'')+'">'+esc(value)+'</strong><small>'+esc(note)+'</small></div>';
+    const pair = (name,value,neg=false) => '<div class="fl-pair"><span>'+esc(name)+'</span><b class="'+(neg?'fl-neg':'')+'">'+esc(value)+'</b></div>';
+    const progress = (used,limit) => {
+      const pct = limit>0 ? Math.min(100,Math.max(0,100*used/limit)):0;
+      return '<div class="fl-track" role="img" aria-label="'+esc("사용 "+num(Math.round(pct))+"%")+'"><i class="'+(used>limit?'fl-over':'')+'" style="width:'+pct+'%"></i></div>';
+    };
+    const side = v => {
+      const prefix = String(v[1]).split(" ")[0];
+      const items=supports.filter(r=>String(r[1]).startsWith(prefix+" "));
+      const budget=sum(items,2)+sum(items,3), usage=sum(items,4), rem=sum(items,5);
+      return '<section class="card fl-side"><div class="fl-section-head"><h2>'+esc(v[1])+'</h2><span class="fl-tag">정기지원 + 방문</span></div>'
+        +'<div class="fl-side-top"><div><small>정기지원 잔여</small><strong class="'+negative(rem)+'">'+money(rem)+'</strong></div><div><small>부모님댁 숙박 잔여</small><strong class="'+negative(v[5])+'">'+num(v[5])+'박</strong></div></div>'
+        +'<div class="fl-progress-label"><span>지원 '+money(usage)+'</span><span>가용 '+money(budget)+'</span></div>'+progress(usage,budget)
+        +'<div class="fl-progress-label"><span>숙박 '+num(v[4])+'박</span><span>가용 '+num(v[2]+v[3])+'박</span></div>'+progress(v[4],v[2]+v[3])
+        +'<div class="fl-pairs">'+pair("정기지원 전년 이월",money(sum(items,3)),sum(items,3)<0)+pair("숙박 전년 이월",num(v[3])+"박",v[3]<0)
+        +pair("부모님댁 방문",num(v[6])+"회 (당일 "+num(v[7])+"회)")+pair("우리집 방문",num(v[8])+"회 · "+num(v[9])+"박")
+        +pair("우리집 공동 저녁",num(v[10])+"회")+pair("예외 공동지원",money(sum(items,9)+v[11]))+'</div></section>';
+    };
+    const parent = r => {
+      const event = eventAmounts[r[1]]||{};
+      return '<article class="fl-person"><h3>'+esc(r[1])+'</h3><div class="fl-person-main"><span>정기지원 잔여</span><strong class="'+negative(r[5])+'">'+money(r[5])+'</strong></div>'
+        +'<div class="fl-progress-label"><span>지급 '+money(r[4])+'</span><span>가용 '+money(r[2]+r[3])+'</span></div>'+progress(r[4],r[2]+r[3])
+        +'<div class="fl-events">'+fields.map(([name,i])=>'<div><span>'+esc(name)+'</span><b>'+money(event[name]||0)+'</b><small>/ '+money(conf[i])+'</small></div>').join("")+'</div>'
+        +'<div class="fl-pairs">'+pair("현금 수령",money(r[6]))+pair("보답 사용",money(r[7]))+pair("보답 재원 잔액",money(r[8]),r[8]<0)+'</div></article>';
+    };
+    const check = h => '<article class="fl-person"><h3>'+esc(h[2])+'</h3><div class="fl-person-main"><span>검진 지원 잔여</span><strong class="'+negative(h[6])+'">'+money(h[6])+'</strong></div>'
+        +'<div class="fl-pairs">'+pair("주기 예산",money(h[3]))+pair("이전 주기 이월",money(h[4]),h[4]<0)+pair("지급 · 검진 횟수",money(h[5])+" · "+num(h[7])+"회")+pair("최근 검진일",h[8]||"미확인")+pair("확인 사항",h[9]||"—")+'</div></article>';
+    const rec = r => '<article class="fl-record"><time>'+esc(r[0])+'</time><div><b>'+esc(r[1])+' · '+esc(r[2])+'</b><small>'+esc([r[3],r[6]&&"저녁 "+r[6]].filter(Boolean).join(" · "))+'</small></div><strong>'+esc([Number.isFinite(r[4])?money(r[4]):"",Number.isFinite(r[5])?(r[5]===0?"당일":num(r[5])+"박"):""].filter(Boolean).join(" · ")||"—")+'</strong></article>';
+    el.innerHTML = (potential?'<p class="fl-projection">미래 연도 · 현재까지의 기록을 가정한 예상 이월액입니다. 실제 연말에 확정합니다.</p>':'')
+      +'<div class="fl-metrics">'
+      +card("양가 정기지원 잔여",money(remaining),"지급 "+money(paid)+" / 가용 "+money(total),remaining<0)
+      +card("부모님댁 숙박 잔여",num(sum(visits,5))+"박","숙박 "+num(sum(visits,4))+"박 / 가용 "+num(sum(visits,2)+sum(visits,3))+"박",sum(visits,5)<0)
+      +card("검진 지원 잔여",money(sum(health,6)),"양가 별도 2년 주기",sum(health,6)<0)
+      +card("받은 현금 보답 재원",money(sum(supports,8)),"정기지원과 별도",sum(supports,8)<0)+'</div>'
+      +'<div class="fl-grid">'+visits.map(side).join("")+'</div>'
+      +'<section class="card"><div class="fl-section-head"><h2>부모님별 정기지원</h2><span class="fl-tag">행사별 지급 / 기준</span></div><div class="fl-grid">'+supports.map(parent).join("")+'</div></section>'
+      +'<section class="card"><div class="fl-section-head"><h2>건강검진</h2><span class="fl-tag">'+(health.length?esc(health[0][0]+"–"+health[0][1]+"년 주기"):"")+'</span></div><p class="note">실제 검진일 기준 24개월 간격 확인 · 미사용액 이월</p><div class="fl-grid">'+health.map(check).join("")+'</div></section>'
+      +'<section class="card"><h2>개별 특별성과급</h2><p class="note">기존 월 용돈과 별도 · 지급만 기록 (사용 금액 및 잔액 비공개)</p><div class="fl-grid">'+["오빠 본인","언니 본인"].map(name=>'<article class="fl-person"><h3>'+name+'</h3>'+pair("연간 지급 기준",money(conf[7]))+pair("지급 기록",money(bonus[name]||0))+pair("미지급액",money(conf[7]-(bonus[name]||0)),conf[7]<(bonus[name]||0))+'</article>').join("")+'</div></section>'
+      +'<section class="card"><div class="fl-section-head"><h2>최근 기록</h2><span class="fl-tag">총 '+num(family.record_counts?.[String(y)]||0)+'건</span></div>'+(records.length?records.map(rec).join(""):'<p class="fl-empty">아직 이 연도에 입력된 기록이 없어요.</p>')+'</section>'
+      +'<section class="card"><details class="fl-rules"><summary>양가관리 운영규약</summary>'+family.rules.map(r=>'<div><h3>'+esc(r[0])+'</h3><p>'+esc(r[1])+'</p></div>').join("")+'</details></section>';
+  }
+  select.onchange = display;
+  display();
+}
 let currentHealth = null;
 function openHealth() {
   const dialog = document.getElementById("data-dialog");
@@ -4986,7 +5145,7 @@ function applyLive(snap, live) {
   // prev_* (전일·전월·전년 기준)도 30분 잡이 싣는다 — 종전엔 일별 스냅샷에만 있어
   // 달이 바뀐 날 아침(일별 잡 전)에 '전월'이 지지난달을 가리켰다.
   for (const k of ["financial", "fire", "monthly", "asset_history", "liabilities",
-                   "spending", "cities", "officetel", "simulation", "review",
+                   "spending", "cities", "officetel", "simulation", "review", "family",
                    "prev_day", "prev_month", "prev_year"])
     if (presentValue(live, k)) snap[k] = live[k];
   // Keep a corrected snapshot when the live annual block is older.
@@ -5345,6 +5504,8 @@ async function render({ skipUnchanged = false } = {}) {
   renderOfficetel(snap.officetel);
   renderAccountMoves(snap.financial);
   renderReview(snap.review);
+  try { renderFamily(snap.family, { failed: live?._status?.family?.state === "error" }); }
+  catch (_) { renderFamily(null, { failed: true }); }
   // 브리핑 맨 위 금융자산 — 현재값은 실시간, 전일은 history, 전월·전년은 asset_history
   renderCheckpoint(snap.checkpoint,
     finTodayHtml(snap.financial, finDailyByOwner(histText, todayKST), snap.asset_history));
