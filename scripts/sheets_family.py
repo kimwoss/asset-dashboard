@@ -1,13 +1,16 @@
 """Read the private family ledger; publish only inside the existing encrypted payload.
 
-The service account has read-only access. Resolve the title through Drive rather
-than embedding the private spreadsheet ID in this public repository.
+The service account has read-only access. Resolve the workbook identifier from
+an existing private Sheets configuration, with exact Drive-title lookup as a fallback.
+Never publish the identifier or values in logs or source code.
 """
 from datetime import datetime, timedelta, timezone
 from collections import defaultdict
 import re
 
-from sheets_fire import _authorize
+from sheets_fire import _authorize, SPREADSHEET_ID as MASTER_ID
+
+CONFIG_SHEET = "_dashboard_config"
 
 TITLE = "분당부부 양가관리"
 RANGES = [
@@ -94,24 +97,54 @@ def parse_family(value_ranges):
     }
 
 
+def _diagnostic(stage, error):
+    """Only a fixed stage and exception class; never the API body or any sheet data."""
+    code = getattr(error, "code", None)
+    suffix = f" (HTTP {code})" if isinstance(code, int) and 400 <= code <= 599 else ""
+    print(f"::warning title=Family ledger connection::{stage}: {type(error).__name__}{suffix}")
+
+
+def _resolve_id(gc):
+    # Read a single config cell via Sheets API. No dependency on Drive API scope,
+    # and no workbook identifier in the public repo.
+    try:
+        rows = gc.open_by_key(MASTER_ID).worksheet(CONFIG_SHEET).get("B2")
+        key = str(rows[0][0]).strip() if rows and rows[0] else ""
+        if re.fullmatch(r"[A-Za-z0-9_-]{20,100}", key):
+            return key
+        raise ValueError("Missing or invalid configuration")
+    except Exception as error:
+        _diagnostic("Private configuration lookup", error)
+    # Backward-compatible fallback when the config tab is not installed.
+    matches = gc.list_spreadsheet_files(title=TITLE)
+    ids = {f["id"] for f in matches if (f.get("name") or f.get("title")) == TITLE}
+    if len(ids) != 1:
+        raise ValueError("Unresolved exact ledger")
+    return ids.pop()
+
+
 def fetch_family():
+    stage = "Authorize"
     try:
         import gspread
         gc = _authorize(gspread)
         if gc is None:
-            return {}
-        matches = gc.list_spreadsheet_files(title=TITLE)
-        ids = {f["id"] for f in matches if (f.get("name") or f.get("title")) == TITLE}
-        if len(ids) != 1:
-            print("WARN: Family ledger not uniquely accessible")
-            return {}
-        ss = gc.open_by_key(ids.pop())
+            raise ValueError("No configured service account")
+        stage = "Resolve workbook"
+        key = _resolve_id(gc)
+        stage = "Open workbook"
+        ss = gc.open_by_key(key)
+        if ss.title != TITLE:
+            raise ValueError("Unexpected workbook title")
+        stage = "Read ranges"
         result = ss.values_batch_get(
             RANGES, params={"valueRenderOption": "UNFORMATTED_VALUE",
                             "dateTimeRenderOption": "FORMATTED_STRING"}
         )
-        return parse_family(result.get("valueRanges", []))
+        stage = "Validate ledger"
+        family = parse_family(result.get("valueRanges", []))
+        print("::notice title=Family ledger connection::Private ledger successfully read and validated")
+        return family
     except Exception as e:
-        # Do not expose identifiers, sensitive amounts or API response details.
-        print(f"WARN: Family ledger unavailable ({type(e).__name__})")
+        _diagnostic(stage, e)
         return {}

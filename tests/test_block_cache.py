@@ -97,3 +97,19 @@ def test_family_ledger_projection():
     assert data["bonus"]["2027"]["sample"] == 200
     assert data["record_counts"]["2027"] == 2
     assert data["records"]["2027"][0][0] == "2027-01-02"
+
+
+def test_family_resolves_private_config_without_drive_listing():
+    from types import SimpleNamespace
+    from sheets_family import _resolve_id
+
+    key = "example_" + "x" * 32
+    def fail(*args, **kwargs):
+        raise AssertionError("Drive API must not be used when configured")
+    mock = SimpleNamespace(
+        open_by_key=lambda _: SimpleNamespace(
+            worksheet=lambda _: SimpleNamespace(get=lambda _: [[key]])
+        ),
+        list_spreadsheet_files=fail,
+    )
+    assert _resolve_id(mock) == key

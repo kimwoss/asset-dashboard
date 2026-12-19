@@ -66,6 +66,22 @@ jobs:
           MOLIT_API_KEY: ${{ secrets.MOLIT_API_KEY }}
         run: python scripts/update_live.py
 
+      - name: Verify family projection
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          data = json.loads(Path("docs/data/live.json").read_text())
+          family = data.get("family")
+          state = data.get("_status", {}).get("family", {}).get("state")
+          if isinstance(family, dict) and family.get("settings") and state == "ok":
+              print("::notice title=Family ledger publication::Verified current ledger projection in encrypted publication")
+          elif isinstance(family, dict) and family.get("settings"):
+              print("::notice title=Family ledger publication::Previous projection available; current read not confirmed")
+          else:
+              print("::warning title=Family ledger publication::No ledger projection in publication")
+          PY
+
       - name: Publish to live-data branch
         env:
           GH_TOKEN: ${{ github.token }}
