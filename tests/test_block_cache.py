@@ -36,13 +36,14 @@ def test_live_main_publishes_aggregate_without_logging_value(tmp_path, capsys):
     scope = {key: SimpleNamespace() for key in (
         "crypto_util", "sheets_holdings", "sheets_checkpoint", "sheets_fire",
         "sheets_monthly", "sheets_yearly", "sheets_cities", "real_estate",
-        "sheets_sim", "sheets_review",
+        "sheets_sim", "sheets_review", "sheets_family",
     )}
     for module, fn in (
         ("sheets_checkpoint", "fetch_checkpoint"), ("sheets_fire", "fetch_fire_summary"),
         ("sheets_monthly", "fetch_monthly"), ("sheets_yearly", "fetch_asset_history"),
         ("sheets_cities", "fetch_cities"), ("real_estate", "fetch_real_estate"),
         ("sheets_sim", "fetch_simulation"), ("sheets_review", "fetch_review"),
+        ("sheets_family", "fetch_family"),
     ):
         setattr(scope[module], fn, lambda *a: None)
     holdings = [
@@ -53,11 +54,12 @@ def test_live_main_publishes_aggregate_without_logging_value(tmp_path, capsys):
     scope["sheets_holdings"].fetch_holdings = lambda: {"holdings": holdings}
     scope["crypto_util"].get_passphrase = lambda: "synthetic"
     scope["crypto_util"].encrypt_file = lambda source, dest, _: dest.write_bytes(b"synthetic")
+    family_fixture = {"settings": [[2099]], "sample": 123456789}
     scope.update(
         datetime=datetime, KST=timezone.utc, json=json, os=SimpleNamespace(getenv=lambda *a: ""),
         _US=[], _KR=[], _FX=[], _quotes=lambda *a: {}, _rows=lambda *a: [],
         _load_prev=lambda: ({}, {}), _code_fingerprint=lambda: "test",
-        _fresh=lambda *a: True, read_block=lambda *a, **kw: (None, True),
+        _fresh=lambda *a: True, read_block=lambda key, *a, **kw: (family_fixture if key == "family" else None, True),
         _all_markets_closed=lambda: False, TTL_MIN={}, DATA_DIR=tmp_path,
         fetch_account_performance=lambda _: {},
     )
@@ -72,4 +74,26 @@ def test_live_main_publishes_aggregate_without_logging_value(tmp_path, capsys):
     payload = json.loads((tmp_path / "live.json").read_text())
     assert payload["financial_total"] == payload["accounts"]["sample|demo"] == 987654510
     assert (tmp_path / "live.enc").exists()
-    assert "9.88억" not in capsys.readouterr().out
+    assert payload["family"] == family_fixture
+    logs = capsys.readouterr().out
+    assert "9.88억" not in logs and "123456789" not in logs
+
+
+def test_family_ledger_projection():
+    from sheets_family import parse_family
+
+    parents = ["A", "B", "C", "D"]
+    settings = [[2027, 20, 10, 10, 10, 4, 50, 200, 50]]
+    support = [[2027, p, 50, 0, 20, 30, 0, 0, 0, 0] for p in parents]
+    visits = [[2027, p, 4, 0, 1, 3, 1, 0, 0, 0, 0, 0] for p in ("side A", "side B")]
+    health = [[2027, 2028, p, 50, 0, 0, 50, 0, None, "unused"] for p in parents]
+    records = [
+        ["2027-01-01", "A", "정기지원", "생신", 20],
+        ["2027-01-02", "sample", "특별성과급", "성과급", 200],
+    ]
+    data = parse_family([{"values": v} for v in (settings, support, visits, health, records, [])])
+    assert data["support"][0][5] == 30
+    assert data["events"]["2027"]["A"]["생신"] == 20
+    assert data["bonus"]["2027"]["sample"] == 200
+    assert data["record_counts"]["2027"] == 2
+    assert data["records"]["2027"][0][0] == "2027-01-02"

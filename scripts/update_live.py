@@ -496,10 +496,10 @@ def main():
                              crypto_util.get_passphrase())
     cp_label = checkpoint.get("date_label", "없음") if checkpoint else "없음"
     sheet_ok = sum(1 for x in (financial, fire, monthly, asset_history, liabilities,
-                               spending, cities, officetel, simulation, review) if x)
+                               spending, cities, officetel, simulation, review, family) if x)
     print(f"OK: live.enc — 미국 {len(us)}건 · 국내 {len(kr)}건 · 환율 {len(fx)}건 · "
           f"계좌 {len(accounts)}개 · 뉴스 {len(news)}건 · "
-          f"체크포인트 {cp_label} · 시트블록 {sheet_ok}/10 ({now:%H:%M} KST)")
+          f"체크포인트 {cp_label} · 시트블록 {sheet_ok}/11 ({now:%H:%M} KST)")
     print(f"    조회 {len(refetched)}건 {refetched} · 재사용 {len(reused)}건 {reused}")
 
 
