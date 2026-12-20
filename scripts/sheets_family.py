@@ -16,9 +16,9 @@ TITLE = "분당부부 양가관리"
 RANGES = [
     "'연간설정'!B7:N16",
     "'연간정산'!B7:K46",
-    "'연간정산'!B50:M69",
+    "'연간정산'!B50:O69",
     "'검진정산'!B7:K26",
-    "'기록'!B7:H1006",
+    "'기록'!B7:O1006",
     "'운영규약'!B6:D19",
     "'연간정산'!B73:I92",
     "'연간정산'!B96:G115",
@@ -55,7 +55,7 @@ def parse_family(value_ranges):
     vals = [v.get("values", []) for v in value_ranges]
     settings = _rows(vals[0], 13, range(13))
     support = _rows(vals[1], 10, [0, *range(2, 10)])
-    visits = _rows(vals[2], 12, [0, *range(2, 12)])
+    visits = _rows(vals[2], 14, [0, *range(2, 14)])
     health = _rows(vals[3], 10, [0, 1, *range(3, 8)])
     additional = _rows(vals[6], 8, [0, *range(2, 8)])
     reserve = _rows(vals[7], 6, [0, *range(2, 6)])
@@ -75,7 +75,9 @@ def parse_family(value_ranges):
     by_year = defaultdict(list)
     bonus = defaultdict(lambda: defaultdict(float))
     events = defaultdict(lambda: defaultdict(lambda: defaultdict(float)))
-    for row in _rows(vals[4], 7):
+    for source in _rows(vals[4], 14):
+        # Only publish the first seven fields and the optional trip total. Omit notes and recorder.
+        row = source[:7] + [source[13] if isinstance(source[13], (int, float)) else None]
         date = _date(row[0])
         if not date or not row[1] or not row[2]:
             continue
@@ -89,6 +91,7 @@ def parse_family(value_ranges):
             events[year][row[1]][str(row[3] or "기타")] += amount
     rules = _rows(vals[5], 3)
     return {
+        "schema": 2,
         "as_of": datetime.now(KST).isoformat(timespec="seconds"),
         "settings": settings,
         "support": support,

@@ -853,8 +853,8 @@ function renderFamily(family, status = {}) {
   const num = v => Number.isFinite(v) ? v.toLocaleString("ko-KR") : "—";
   const sum = (rows, idx) => rows.reduce((a,r) => a+(Number.isFinite(r[idx])?r[idx]:0),0);
   const negative = v => v < 0 ? " fl-neg" : "";
-  if (!family || !Array.isArray(family.settings) || !family.settings.length) {
-    label.textContent = status.failed ? "장부 조회 실패 · 다시 자동 갱신됩니다." : "장부 연결 대기 중";
+  if (!family || !Array.isArray(family.settings) || !family.settings.length || family.schema !== 2) {
+    label.textContent = status.failed ? "장부 조회 실패 · 다시 자동 갱신됩니다." : "새 규약 장부 갱신 대기 중";
     select.disabled = true;
     el.innerHTML = '<section class="card"><h3>아직 동기화된 내역이 없어요.</h3><p class="note">장부 연결이 완료되면 금액과 방문 현황이 이곳에 표시됩니다.</p></section>';
     return;
@@ -875,71 +875,63 @@ function renderFamily(family, status = {}) {
     const y = Number(select.value);
     const conf = family.settings.find(r=>r[0]===y);
     const supports = family.support.filter(r=>r[0]===y);
-    const additional = (family.additional || []).filter(r=>r[0]===y);
-    const reserve = (family.reserve || []).filter(r=>r[0]===y);
+    const reserves = family.reserve.filter(r=>r[0]===y);
     const visits = family.visits.filter(r=>r[0]===y);
     const health = family.health.filter(r=>r[0]<=y && y<=r[1]);
-    const eventAmounts = family.events?.[String(y)] || {};
+    const events = family.events?.[String(y)] || {};
     const bonus = family.bonus?.[String(y)] || {};
     const records = family.records?.[String(y)] || [];
-    const total = sum(supports,2)+sum(supports,3)+sum(additional,2)+sum(additional,3)+sum(additional,4)+sum(reserve,2)+sum(reserve,3);
-    const paid = sum(supports,4)+sum(additional,5)+sum(additional,6)+sum(reserve,4);
-    const remaining = sum(supports,5)+sum(additional,7)+sum(reserve,5);
-    const potential = y>yearNow || (yearNow<years[0] && y===years[0]);
-    const fields = [["생신",1],["어버이날",2],["설",3],["추석",4]].filter(([,i])=>Number.isFinite(conf[i]));
-    const card = (name, value, note, neg=false) => '<div class="fl-metric"><span>'+esc(name)+'</span><strong class="'+(neg?'fl-neg':'')+'">'+esc(value)+'</strong><small>'+esc(note)+'</small></div>';
+    const base = sum(supports,2)+sum(reserves,2);
+    const rollover = sum(supports,3)+sum(reserves,3);
+    const paid = sum(supports,4)+sum(reserves,4);
+    const remaining = sum(supports,5)+sum(reserves,5);
+    const potential = y>yearNow;
     const pair = (name,value,neg=false) => '<div class="fl-pair"><span>'+esc(name)+'</span><b class="'+(neg?'fl-neg':'')+'">'+esc(value)+'</b></div>';
+    const card = (name,value,note,neg=false) => '<div class="fl-metric"><span>'+esc(name)+'</span><strong class="'+(neg?'fl-neg':'')+'">'+esc(value)+'</strong><small>'+esc(note)+'</small></div>';
     const progress = (used,limit) => {
       const pct = limit>0 ? Math.min(100,Math.max(0,100*used/limit)):0;
       return '<div class="fl-track" role="img" aria-label="'+esc("사용 "+num(Math.round(pct))+"%")+'"><i class="'+(used>limit?'fl-over':'')+'" style="width:'+pct+'%"></i></div>';
     };
     const side = v => {
       const prefix = String(v[1]).split(" ")[0];
-      const items=supports.filter(r=>String(r[1]).startsWith(prefix+" "));
-      const budget=sum(items,2)+sum(items,3), usage=sum(items,4), rem=sum(items,5);
-      const holiday = (name,i) => pair(name+" 통합예산",money(items.reduce((a,r)=>a+(eventAmounts[r[1]]?.[name]||0),0))+" / "+money(conf[i]*items.length));
-      return '<section class="card fl-side"><div class="fl-section-head"><h2>'+esc(v[1])+'</h2><span class="fl-tag">정기지원 + 방문</span></div>'
-        +'<div class="fl-side-top"><div><small>정기지원 잔여</small><strong class="'+negative(rem)+'">'+money(rem)+'</strong></div><div><small>부모님댁 숙박 잔여</small><strong class="'+negative(v[5])+'">'+num(v[5])+'박</strong></div></div>'
-        +'<div class="fl-progress-label"><span>지원 '+money(usage)+'</span><span>가용 '+money(budget)+'</span></div>'+progress(usage,budget)
-        +'<div class="fl-progress-label"><span>숙박 '+num(v[4])+'박</span><span>가용 '+num(v[2]+v[3])+'박</span></div>'+progress(v[4],v[2]+v[3])
-        +'<div class="fl-pairs">'+pair("정기지원 전년 이월",money(sum(items,3)),sum(items,3)<0)+pair("숙박 전년 이월",num(v[3])+"박",v[3]<0)
-        +holiday("설",3)+holiday("추석",4)
-        +pair("부모님댁 방문",num(v[6])+"회 (당일 "+num(v[7])+"회)")+pair("우리집 방문",num(v[8])+"회 · "+num(v[9])+"박")
-        +pair("우리집 공동 저녁",num(v[10])+"회")+pair("예외 공동지원",money(sum(items,9)+v[11]))+'</div></section>';
+      const parents=supports.filter(r=>String(r[1]).startsWith(prefix+" "));
+      const reserve=reserves.find(r=>String(r[1]).startsWith(prefix+" "));
+      if (!reserve || parents.length!==2) return '<section class="card"><p class="note">가족별 원장 내역 확인 필요</p></section>';
+      const annual=sum(parents,2)+reserve[2], carry=sum(parents,3)+reserve[3];
+      const limit=annual+carry, used=sum(parents,4)+reserve[4], left=sum(parents,5)+reserve[5];
+      const eventSum = (name) => parents.reduce((a,r)=>a+(events[r[1]]?.[name]||0),0);
+      const amounts = (used,budget) => money(used)+" / "+money(budget);
+      return '<section class="card fl-side"><div class="fl-section-head"><h2>'+esc(reserve[1])+'</h2></div>'
+        +'<div class="fl-side-top"><div><small>가족예산 잔여</small><strong class="'+negative(left)+'">'+money(left)+'</strong></div><div><small>방문 환산 잔여</small><strong class="'+negative(v[5])+'">'+num(v[5])+'박</strong></div></div>'
+        +'<div class="fl-progress-label"><span>사용 '+money(used)+'</span><span>가용 '+money(limit)+'</span></div>'+progress(used,limit)
+        +'<div class="fl-pairs">'+pair("연간 기본예산",money(annual))+pair("전년 예산 이월",money(carry),carry<0)
+        +'</div><h3>행사별 사용 / 기준</h3><div class="fl-pairs">'
+        +parents.map(r=>pair(String(r[1]).replace(prefix+" ","")+" 생신",amounts(events[r[1]]?.["생신"]||0,conf[1]))).join("")
+        +pair("설",amounts(eventSum("설"),conf[3]*2))
+        +pair("추석",amounts(eventSum("추석"),conf[4]*2))
+        +pair("어버이날",amounts(eventSum("어버이날"),conf[2]*2))
+        +pair("가족 예비비",amounts(reserve[4],reserve[2]+reserve[3]))
+        +pair("예비비 잔여",money(reserve[5]),reserve[5]<0)+'</div>'
+        +'<h3>방문</h3><div class="fl-progress-label"><span>환산 '+num(v[13])+'박</span><span>기준 '+num(v[2]+v[3])+'박</span></div>'+progress(v[13],v[2]+v[3])
+        +'<div class="fl-pairs">'+pair("기본 / 전년 이월",num(v[2])+"박 / "+num(v[3])+"박",v[3]<0)
+        +pair("부모님댁",num(v[4])+"박 · 당일 "+num(v[7])+"회")
+        +pair("우리집",num(v[9])+"박 · 당일 "+num(v[12])+"회")+'</div></section>';
     };
-    const parent = r => {
-      const event = eventAmounts[r[1]]||{};
-      return '<article class="fl-person"><h3>'+esc(r[1])+'</h3><div class="fl-person-main"><span>정기지원 잔여</span><strong class="'+negative(r[5])+'">'+money(r[5])+'</strong></div>'
-        +'<div class="fl-progress-label"><span>지급 '+money(r[4])+'</span><span>가용 '+money(r[2]+r[3])+'</span></div>'+progress(r[4],r[2]+r[3])
-        +'<div class="fl-events">'+fields.map(([name,i])=>'<div><span>'+esc(name)+'</span><b>'+money(event[name]||0)+'</b><small>/ '+money(conf[i])+((i===3||i===4)?' 배분':'')+'</small></div>').join("")+'</div>'
-        +'<div class="fl-pairs">'+pair("현금 수령",money(r[6]))+pair("보답 사용",money(r[7]))+pair("보답 재원 잔액",money(r[8]),r[8]<0)+'</div></article>';
-    };
-    const otherGift = r => {
-      const budget = r[2]+r[3]+r[4], usage=r[5]+r[6];
-      return '<article class="fl-person"><h3>'+esc(r[1])+'</h3><div class="fl-person-main"><span>공동지원 잔여</span><strong class="'+negative(r[7])+'">'+money(r[7])+'</strong></div>'
-        +'<div class="fl-progress-label"><span>지급 '+money(usage)+'</span><span>가용 '+money(budget)+'</span></div>'+progress(usage,budget)
-        +'<div class="fl-pairs">'+pair("생일 · 지급 / 기준",money(r[5])+" / "+money(r[2]))+pair("전년 이월",money(r[4]),r[4]<0)+'</div></article>';
-    };
-    const reserveCard = r => '<article class="fl-person"><h3>'+esc(r[1])+'</h3><div class="fl-person-main"><span>예비비 잔여</span><strong class="'+negative(r[5])+'">'+money(r[5])+'</strong></div>'
-      +'<div class="fl-progress-label"><span>사용 '+money(r[4])+'</span><span>가용 '+money(r[2]+r[3])+'</span></div>'+progress(r[4],r[2]+r[3])
-      +'<div class="fl-pairs">'+pair("연간 기준",money(r[2]))+pair("전년 이월",money(r[3]),r[3]<0)+'</div></article>';
-    const check = h => '<article class="fl-person"><h3>'+esc(h[2])+'</h3><div class="fl-person-main"><span>검진 지원 잔여</span><strong class="'+negative(h[6])+'">'+money(h[6])+'</strong></div>'
-        +'<div class="fl-pairs">'+pair("주기 예산",money(h[3]))+pair("이전 주기 이월",money(h[4]),h[4]<0)+pair("지급 · 검진 횟수",money(h[5])+" · "+num(h[7])+"회")+pair("최근 검진일",h[8]||"미확인")+pair("확인 사항",h[9]||"—")+'</div></article>';
-    const rec = r => '<article class="fl-record"><time>'+esc(r[0])+'</time><div><b>'+esc(r[1])+' · '+esc(r[2])+'</b><small>'+esc([r[3],r[6]&&"저녁 "+r[6]].filter(Boolean).join(" · "))+'</small></div><strong>'+esc([Number.isFinite(r[4])?money(r[4]):"",Number.isFinite(r[5])?(r[5]===0?"당일":num(r[5])+"박"):""].filter(Boolean).join(" · ")||"—")+'</strong></article>';
-    el.innerHTML = (potential?'<p class="fl-projection">미래 연도 · 현재까지의 기록을 가정한 예상 이월액입니다. 실제 연말에 확정합니다.</p>':'')
-      +'<div class="fl-metrics">'
-      +card("전체 공동지원 잔여",money(remaining),"지급 "+money(paid)+" / 가용 "+money(total),remaining<0)
-      +card("부모님댁 숙박 잔여",num(sum(visits,5))+"박","숙박 "+num(sum(visits,4))+"박 / 가용 "+num(sum(visits,2)+sum(visits,3))+"박",sum(visits,5)<0)
-      +card("검진 지원 잔여",money(sum(health,6)),"양가 별도 2년 주기",sum(health,6)<0)
-      +card("받은 현금 보답 재원",money(sum(supports,8)),"정기지원과 별도",sum(supports,8)<0)+'</div>'
+    const check = h => '<article class="fl-person"><h3>'+esc(h[2])+'</h3><div class="fl-person-main"><span>'+esc(h[7]>0?"검진 기록 있음":"미사용")+'</span><strong class="'+negative(h[6])+'">'+money(h[6])+'</strong></div><div class="fl-pairs">'
+        +pair("지급 / 기본",money(h[5])+" / "+money(h[3]))+pair("이전 이월",money(h[4]),h[4]<0)+pair("최근 검진일",h[8]||"미확인")+'</div></article>';
+    const rec = r => '<article class="fl-record"><time>'+esc(r[0])+'</time><div><b>'+esc(r[1])+' · '+esc(r[2])+'</b><small>'+esc([r[3],r[6]&&"식사 "+r[6],Number.isFinite(r[7])&&"여행 총 "+money(r[7])].filter(Boolean).join(" · "))+'</small></div><strong>'+esc([Number.isFinite(r[4])?money(r[4]):"",Number.isFinite(r[5])?(r[5]===0?"당일":num(r[5])+"박"):""].filter(Boolean).join(" · ")||"—")+'</strong></article>';
+    el.innerHTML=(potential?'<p class="fl-projection">미래 연도 · 현재 기록 기준 예상 이월</p>':'')
+      +'<div class="fl-metrics">'+card("연간 가족예산",money(base),"양가 합산 · 이월 "+money(rollover))
+      +card("사용액",money(paid),"가용 "+money(base+rollover))
+      +card("예산 잔여",money(remaining),"정기지원 + 예비비",remaining<0)
+      +card("방문 환산 잔여",num(sum(visits,5))+"박","당일 2회 = 1박",sum(visits,5)<0)+'</div>'
       +'<div class="fl-grid">'+visits.map(side).join("")+'</div>'
-      +'<section class="card"><div class="fl-section-head"><h2>부모님별 정기지원</h2><span class="fl-tag">행사별 지급 / 기준</span></div><div class="fl-grid">'+supports.map(parent).join("")+'</div></section>'
-      +(additional.length?'<section class="card"><div class="fl-section-head"><h2>기타 가족 생일</h2></div><div class="fl-grid">'+additional.map(otherGift).join("")+'</div></section>':'')
-      +(reserve.length?'<section class="card"><div class="fl-section-head"><h2>가족 예비비</h2><span class="fl-tag">양가별 공동재원</span></div><div class="fl-grid">'+reserve.map(reserveCard).join("")+'</div></section>':'')
-      +'<section class="card"><div class="fl-section-head"><h2>건강검진</h2><span class="fl-tag">'+(health.length?esc(health[0][0]+"–"+health[0][1]+"년 주기"):"")+'</span></div><p class="note">실제 검진일 기준 24개월 간격 확인 · 미사용액 이월</p><div class="fl-grid">'+health.map(check).join("")+'</div></section>'
-      +'<section class="card"><h2>개별 특별성과급</h2><p class="note">기존 월 용돈과 별도 · 지급만 기록 (사용 금액 및 잔액 비공개)</p><div class="fl-grid">'+["오빠 본인","언니 본인"].map(name=>'<article class="fl-person"><h3>'+name+'</h3>'+pair("연간 지급 기준",money(conf[7]))+pair("지급 기록",money(bonus[name]||0))+pair("미지급액",money(conf[7]-(bonus[name]||0)),conf[7]<(bonus[name]||0))+'</article>').join("")+'</div></section>'
-      +'<section class="card"><div class="fl-section-head"><h2>최근 기록</h2><span class="fl-tag">총 '+num(family.record_counts?.[String(y)]||0)+'건</span></div>'+(records.length?records.map(rec).join(""):'<p class="fl-empty">아직 이 연도에 입력된 기록이 없어요.</p>')+'</section>'
-      +'<section class="card"><details class="fl-rules"><summary>양가관리 운영규약</summary>'+family.rules.map(r=>'<div><h3>'+esc(r[0])+'</h3><p>'+esc(r[1])+'</p></div>').join("")+'</details></section>';
+      +'<section class="card"><div class="fl-section-head"><h2>건강검진</h2><span class="fl-tag">'+(health.length?esc(health[0][0]+"–"+health[0][1]+"년"):"")+'</span></div><div class="fl-grid">'+health.map(check).join("")+'</div></section>'
+      +'<section class="card"><details class="fl-rules"><summary>별도 재원 · 받은 현금 / 특별성과급</summary><div class="fl-grid">'
+      +supports.map(r=>'<article class="fl-person"><h3>'+esc(r[1])+'</h3>'+pair("현금 수령",money(r[6]))+pair("보답 지출",money(r[7]))+pair("보답 잔액",money(r[8]),r[8]<0)+'</article>').join("")
+      +["오빠 본인","언니 본인"].map(name=>'<article class="fl-person"><h3>'+name+' 특별성과급</h3>'+pair("지급 / 기준",money(bonus[name]||0)+" / "+money(conf[7]))+'</article>').join("")+'</div></details></section>'
+      +'<section class="card"><details class="fl-rules" open><summary>최근 기록 ('+num(family.record_counts?.[String(y)]||0)+'건)</summary>'+(records.length?records.map(rec).join(""):'<p class="fl-empty">아직 이 연도에 입력된 기록이 없어요.</p>')+'</details></section>'
+      +'<section class="card"><details class="fl-rules"><summary>합의된 운영규약</summary>'+family.rules.map(r=>'<div><h3>'+esc(r[0])+'</h3><p>'+esc(r[1])+'</p></div>').join("")+'</details></section>';
   }
   select.onchange = display;
   display();

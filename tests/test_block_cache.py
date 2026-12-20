@@ -83,25 +83,31 @@ def test_family_ledger_projection():
     from sheets_family import parse_family
 
     parents = ["A", "B", "C", "D"]
-    settings = [[2027, 40, 10, 20, 20, 4, 50, 200, 90, 0, 10, 0, 30]]
-    additional = [[2027, p, 10, 0, 0, 0, 0, 10] for p in ("other A", "other B")]
-    reserve = [[2027, p, 30, 0, 0, 30] for p in ("side A", "side B")]
+    settings = [[2027, 40, 10, 20, 20, 4, 50, 200, 90, 0, 10, 0, 70]]
+    additional = [[2027, p, 0, 0, 0, 0, 0, 0] for p in ("other A", "other B")]
+    reserve = [[2027, p, 70, 0, 0, 70] for p in ("side A", "side B")]
     support = [[2027, p, 90, 0, 20, 70, 0, 0, 0, 0] for p in parents]
-    visits = [[2027, p, 4, 0, 1, 3, 1, 0, 0, 0, 0, 0] for p in ("side A", "side B")]
+    visits = [[2027, p, 4, 0, 1, 1.5, 2, 1, 1, 1, 0, 0, 0, 2.5] for p in ("side A", "side B")]
     health = [[2027, 2028, p, 50, 0, 0, 50, 0, None, "unused"] for p in parents]
     records = [
         ["2027-01-01", "A", "정기지원", "생신", 20],
         ["2027-01-02", "sample", "특별성과급", "성과급", 200],
+        ["2027-01-03", "side A", "가족예비비", "가족여행", 20, None, None, "private memo", "private recorder", None, None, None, None, 60],
     ]
     data = parse_family([{"values": v} for v in (settings, support, visits, health, records, [], additional, reserve)])
     assert data["support"][0][5] == 70
-    assert data["additional"][0][7] == 10
-    assert data["reserve"][0][5] == 30
-    assert sum(r[2] for r in data["support"])+sum(r[2]+r[3] for r in data["additional"])+sum(r[2] for r in data["reserve"]) == 440
+    assert data["additional"][0][7] == 0
+    assert data["reserve"][0][5] == 70
+    assert sum(r[2] for r in data["support"])+sum(r[2]+r[3] for r in data["additional"])+sum(r[2] for r in data["reserve"]) == 500
+    assert data["schema"] == 2
+    assert data["visits"][0][13] == 2.5
+    assert data["visits"][0][5] == 1.5
     assert data["events"]["2027"]["A"]["생신"] == 20
     assert data["bonus"]["2027"]["sample"] == 200
-    assert data["record_counts"]["2027"] == 2
-    assert data["records"]["2027"][0][0] == "2027-01-02"
+    assert data["record_counts"]["2027"] == 3
+    assert data["records"]["2027"][0][0] == "2027-01-03"
+    assert data["records"]["2027"][0][7] == 60
+    assert "private" not in repr(data["records"])
 
 
 def test_family_resolves_private_config_without_drive_listing():
