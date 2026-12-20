@@ -83,16 +83,19 @@ def test_family_ledger_projection():
     from sheets_family import parse_family
 
     parents = ["A", "B", "C", "D"]
-    settings = [[2027, 20, 10, 10, 10, 4, 50, 200, 50]]
-    support = [[2027, p, 50, 0, 20, 30, 0, 0, 0, 0] for p in parents]
+    settings = [[2027, 40, 10, 20, 20, 4, 50, 200, 100, 10, 10, 10]]
+    additional = [[2027, p, 10, 10, 0, 0, 0, 20] for p in ("other A", "other B")]
+    support = [[2027, p, 100, 0, 20, 80, 0, 0, 0, 0] for p in parents]
     visits = [[2027, p, 4, 0, 1, 3, 1, 0, 0, 0, 0, 0] for p in ("side A", "side B")]
     health = [[2027, 2028, p, 50, 0, 0, 50, 0, None, "unused"] for p in parents]
     records = [
         ["2027-01-01", "A", "정기지원", "생신", 20],
         ["2027-01-02", "sample", "특별성과급", "성과급", 200],
     ]
-    data = parse_family([{"values": v} for v in (settings, support, visits, health, records, [])])
-    assert data["support"][0][5] == 30
+    data = parse_family([{"values": v} for v in (settings, support, visits, health, records, [], additional)])
+    assert data["support"][0][5] == 80
+    assert data["additional"][0][7] == 20
+    assert sum(r[2] for r in data["support"])+sum(r[2]+r[3] for r in data["additional"]) == 440
     assert data["events"]["2027"]["A"]["생신"] == 20
     assert data["bonus"]["2027"]["sample"] == 200
     assert data["record_counts"]["2027"] == 2

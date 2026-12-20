@@ -1343,7 +1343,7 @@ header h1.brand-lockup::before { font-size:9px; line-height:1.2; font-weight:600
 #tab-family .fl-person-main { display:flex; align-items:baseline; gap:8px; justify-content:space-between; padding-bottom:8px; }
 #tab-family .fl-person-main span { color:var(--ink-2); font-size:var(--fs-cap); }
 #tab-family .fl-person-main strong { font-size:var(--fs-num-lg); text-align:right; overflow-wrap:anywhere; }
-#tab-family .fl-events { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; margin:10px 0; }
+#tab-family .fl-events { display:grid; grid-template-columns:repeat(auto-fit,minmax(80px,1fr)); gap:5px; margin:10px 0; }
 #tab-family .fl-events>div { background:var(--page); border-radius:var(--r-sm); padding:8px 6px; display:flex; flex-direction:column; gap:4px; min-width:0; }
 #tab-family .fl-events span { font-size:var(--fs-micro); color:var(--ink-2); }
 #tab-family .fl-events b { font-size:var(--fs-body); overflow-wrap:anywhere; }
