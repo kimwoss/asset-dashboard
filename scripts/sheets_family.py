@@ -14,13 +14,14 @@ CONFIG_SHEET = "_dashboard_config"
 
 TITLE = "분당부부 양가관리"
 RANGES = [
-    "'연간설정'!B7:M16",
+    "'연간설정'!B7:N16",
     "'연간정산'!B7:K46",
     "'연간정산'!B50:M69",
     "'검진정산'!B7:K26",
     "'기록'!B7:H1006",
     "'운영규약'!B6:D19",
     "'연간정산'!B73:I92",
+    "'연간정산'!B96:G115",
 ]
 KST = timezone(timedelta(hours=9))
 
@@ -52,16 +53,18 @@ def parse_family(value_ranges):
     if len(value_ranges) != len(RANGES):
         raise ValueError("Missing ledger ranges")
     vals = [v.get("values", []) for v in value_ranges]
-    settings = _rows(vals[0], 12, range(12))
+    settings = _rows(vals[0], 13, range(13))
     support = _rows(vals[1], 10, [0, *range(2, 10)])
     visits = _rows(vals[2], 12, [0, *range(2, 12)])
     health = _rows(vals[3], 10, [0, 1, *range(3, 8)])
     additional = _rows(vals[6], 8, [0, *range(2, 8)])
+    reserve = _rows(vals[7], 6, [0, *range(2, 6)])
     if not settings or any(
         sum(r[0] == y[0] for r in support) != 4
         or sum(r[0] == y[0] for r in visits) != 2
         or sum(r[0] <= y[0] <= r[1] for r in health) != 4
         or sum(r[0] == y[0] for r in additional) != 2
+        or sum(r[0] == y[0] for r in reserve) != 2
         for y in settings
     ):
         raise ValueError("Incomplete annual ledger")
@@ -90,6 +93,7 @@ def parse_family(value_ranges):
         "settings": settings,
         "support": support,
         "additional": additional,
+        "reserve": reserve,
         "visits": visits,
         "health": health,
         "bonus": {y: dict(x) for y, x in bonus.items()},
