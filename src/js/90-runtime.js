@@ -167,8 +167,22 @@ function applyLive(snap, live) {
   if (snap.financial && snap.financial.holdings && Array.isArray(snap.assets)) {
     const own = {};
     for (const h of snap.financial.holdings) own[h.owner] = (own[h.owner] || 0) + h.value_krw;
-    for (const a of snap.assets)
-      if (a.category === "주식" && own[a.owner] != null) a.value_krw = own[a.owner];
+    if (Array.isArray(live.balance?.assets) && snap.financial.holdings.length) {
+      // Keep KB quotes as a separate reference. Monthly values already include property.
+      const investments = Object.entries(own).map(([owner, value_krw]) => {
+        const old = snap.assets.find(a => a.category === "주식" && a.owner === owner);
+        return { name: old?.name || owner + " 금융", owner, category: "주식", value_krw };
+      });
+      const other = live.balance.assets.map(a => {
+        const kb = a.category === "부동산" && snap.assets.find(x => x.category === "부동산" && x.name === a.name);
+        return { ...a, sheetMonth: live.balance.month, kb };
+      });
+      snap.assets = [...investments, ...other];
+      snap.balanceMonth = live.balance.month;
+    } else {
+      for (const a of snap.assets)
+        if (a.category === "주식" && own[a.owner] != null) a.value_krw = own[a.owner];
+    }
   }
 
   // 자산·부채가 갱신됐으면 총자산·총부채·순자산 재계산 (KPI·합계·도넛 반영).
@@ -366,8 +380,13 @@ async function render({ skipUnchanged = false } = {}) {
 
   // 순자산 hero 카드. FIRE 진행 게이지는 바로 아래 'FIRE 목표 달성' 카드가 같은 것을
   // 더 자세히 보여줘서 뺐다 — 같은 숫자를 두 번 읽게 하면 어느 쪽이 진짜인지 헷갈린다.
-  let cards = `<div class="card hero"><div class="label">순자산 <span class="asof">${liveAt ? "발행 " + ageLabel(liveAt) : "스냅샷"}</span></div>
-    <div class="value">${eokMan(net)}</div>
+  const sheetStatus = dataTime(live?._fetched?.financial) == null || live?._connection_error || ["financial", "balance"].some(k => live?._status?.[k]?.state === "error")
+    ? "이전 자료 포함" : "시트 조회 " + new Date(dataTime(live._fetched.financial) + 9 * 3600e3).toISOString().slice(5, 16).replace("T", " ") + " KST";
+  const balanceNote = snap.balanceMonth
+    ? `<div class="sub">${net.toLocaleString("ko-KR")}원<br>★주식계좌 평가액 + ★월별자산(${esc(snap.balanceMonth)})의 기타 자산 − 부채${net !== live.balance.monthly_net ? " · 월별 장부와 차이 " + (net - live.balance.monthly_net).toLocaleString("ko-KR") + "원" : ""}</div>`
+    : "";
+  let cards = `<div class="card hero"><div class="label">순자산 <span class="asof">${snap.balanceMonth ? sheetStatus : liveAt ? "발행 " + ageLabel(liveAt) : "스냅샷"}</span></div>
+    <div class="value" title="${net.toLocaleString("ko-KR")}원">${eokMan(net)}</div>${balanceNote}
     <div class="sub">${subDeltas("net_krw", net, false) || "총자산 − 부채"}</div></div>`;
   cards += kpiCard("총자산", eokMan(gross), subDeltas("gross_krw", gross, false) || "부채 제외 전");
   if (debt) cards += kpiCard("부채", "−" + eokMan(debt), subDeltas("debt_krw", debt, true) || "대출·상환 예정");
@@ -523,7 +542,7 @@ async function render({ skipUnchanged = false } = {}) {
   const rows = [...snap.assets].sort((a, b) => b.value_krw - a.value_krw).map(a => {
     const h = histFor(a.name, a.category, a.owner) || {};
     return `<tr>
-      <td class="name"><span class="chip" style="background:${CAT_COLORS[a.category] || "var(--baseline)"}"></span>${esc(a.name)}${a.category === "부동산" ? `<span class="mkt-asof">KB 기준 ${esc(a.asof || "미제공")}</span>` : ""}</td>
+      <td class="name"><span class="chip" style="background:${CAT_COLORS[a.category] || "var(--baseline)"}"></span>${esc(a.name)}${a.category === "부동산" ? `<span class="mkt-asof">${a.sheetMonth ? "장부 " + esc(a.sheetMonth) + (a.kb ? " · KB 기준 " + esc(a.kb.asof || "미제공") + " " + fmtEok(a.kb.value_krw) : "") : "KB 기준 " + esc(a.asof || "미제공")}</span>` : ""}</td>
       <td>${a.owner}</td><td>${a.category}</td>
       <td><b>${fmtEok(a.value_krw)}</b></td>
       ${deltaCell(a.value_krw, h.m1, true)}

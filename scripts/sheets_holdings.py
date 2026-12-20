@@ -21,7 +21,7 @@ import sheets_fire  # 인증 재사용 (_authorize)
 
 SPREADSHEET_ID = sheets_fire.SPREADSHEET_ID
 TAB = "★주식계좌"
-DATA_RANGE = "A4:K42"
+DATA_RANGE = "A4:K"
 FX_CELL = "H1"
 # 일별 잡이 값을 써 넣는 탭. 이 탭을 참조하는 셀은 원 소스가 아니다 (아래 순환참조 탐지).
 _WRITEBACK_TAB = "★월별자산"
@@ -154,13 +154,17 @@ def fetch_holdings(with_dividends: bool = True, today: Optional[date] = None) ->
                 str(r[3]).strip(), str(r[4]).strip(), r[5], str(r[6]).strip(),
             )
             # 계좌 셀 병합 → 빈 칸은 직전 계좌명 이어받기
+            if account.startswith("■"):
+                break
             if account:
                 last_account = account
             else:
                 account = last_account
             if not owner:
                 continue  # 빈 행
-            value_krw = round(_num(r[9]))
+            if not isinstance(r[9], (int, float)):
+                raise ValueError("Missing or invalid account valuation")
+            value_krw = round(r[9])
             price = _num(r[7])
             qty_n = _num(qty)
 

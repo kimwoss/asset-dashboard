@@ -124,3 +124,21 @@ def test_family_resolves_private_config_without_drive_listing():
         list_spreadsheet_files=fail,
     )
     assert _resolve_id(mock) == key
+
+
+def test_monthly_balance_rejects_partial_data(monkeypatch):
+    from datetime import date
+    import pytest
+    import sheets_yearly as sheets
+    grid = [["", "", "", ""] for _ in range(38)]
+    for row, name, value in [(16, "", 110), (17, "회사주식", 30), (20, "A", 400),
+                             (23, "B 전세", 100), (25, "", 640), (28, "loan", 40),
+                             (37, "", 40), (38, "", 600)]:
+        grid[row - 1] = ["", "", name, "test", value]
+    monkeypatch.setattr(sheets, "_current", lambda day: (grid, 4, "2026-12"))
+    balance = sheets.fetch_balance(date(2026, 12, 20))
+    assert balance["monthly_net"] == 600
+    assert sum(a["value_krw"] for a in balance["assets"]) == 530
+    grid[19][4] = 0
+    with pytest.raises(ValueError):
+        sheets.fetch_balance(date(2026, 12, 20))

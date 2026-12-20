@@ -78,8 +78,8 @@ TTL_MIN = {
     "spending":      30,    # 가계부
     "annual_flow":   0,    # 연도별 소득·지출
     "asset_history": 30,
-    "liabilities":   30,
-    "monthly":       30,
+    "balance":        0,    # 월별자산과 부채는 한 번에 검증
+    "monthly":        0,
     "baselines":     30,    # 전일·전월·전년 기준 — 달 바뀜을 놓치지 않게
     # ── T3 1시간 — 바깥이 하루 몇 번 바뀌는 것 ─────────────────────────────
     "officetel":     60,    # 국토부 실거래 신고. 아래 주석의 API 한도 계산 참고
@@ -319,35 +319,22 @@ def main():
         print(f"WARN: 금융자산 상세 조회 실패 ({type(e).__name__}: {e})")
         financial = None
     fin = financial or {}
-    # One timestamped quote set drives both the briefing and all account valuations.
-    import quotes
+    # External quotes are for the market briefing only.
     from market_quotes import fetch_points
     table_symbols = [s for s, _, _, _ in _US + _KR + _FX]
-    points = fetch_points(sorted(set(table_symbols) | set(quotes._symbols(fin.get("holdings") or []))))
+    points = fetch_points(sorted(set(table_symbols)))
     q = _quotes(table_symbols, points)
     latest = lambda spec: max((q[s]["asof"] for s, _, _, _ in spec if s in q), default=None)
     us, kr = _rows(_US, q, latest(_US)), _rows(_KR, q, latest(_KR))
     fx = [{**r, "rate": r["price"]} for r in _rows(_FX, q, latest(_FX))]
-    # 시트의 평가액은 GOOGLEFINANCE 계산값이라 15~20분 지연이고, 시트가 언제 재계산
-    # 되는지는 우리가 못 정한다. 티커·수량은 시트에서 받고 가격만 우리가 받아 곱한다.
-    # 시세를 못 받으면 아무것도 바꾸지 않는다(시트 값 유지).
-    if fin.get("holdings"):
-        try:
-            import quotes
-            fin = quotes.apply_live_prices(fin, fx=(points.get("KRW=X") or {}).get("price"), price_points=points)
-        except Exception as e:  # noqa: BLE001 — 시세 실패가 발행을 막지 않는다
-            print(f"WARN: 평가액 재계산 실패 ({type(e).__name__}: {e}) — 시트 값 유지")
     if financial:
+        fin["valuation_source"] = "sheet"
+        fin["sheet_read_at"] = now.isoformat()
         try:
             fin["account_performance"] = fetch_account_performance(fin)
         except Exception as error:
             print(f"WARN: account market moves unavailable ({type(error).__name__})")
-    accounts = {}
-    for h in fin.get("holdings", []):
-        key = f"{h['owner']}|{h['account']}"
-        accounts[key] = accounts.get(key, 0) + h["value_krw"]
-
-    if not us and not fx and not accounts:
+    if not us and not fx and not fin.get("holdings"):
         raise SystemExit("실시간 데이터가 하나도 없음 — 중단 (빈 live.enc 방지)")
 
     # 4) 직전 발행본 — 수명이 남은 블록은 여기서 그대로 가져다 쓴다.
@@ -408,7 +395,18 @@ def main():
     fire          = _block("fire", sheets_fire.fetch_fire_summary)
     monthly       = _block("monthly", sheets_monthly.fetch_monthly, now.date())
     asset_history = _block("asset_history", sheets_yearly.fetch_asset_history, now.date())
-    liabilities   = _block("liabilities", lambda d: sheets_yearly.fetch_liabilities(d, strict=True), now.date())
+    balance = _block("balance", lambda d: sheets_yearly.fetch_balance(d), now.date())
+    liabilities = balance["liabilities"] if balance else None
+    accounts = {}
+    if financial:
+        for h in financial.get("holdings", []):
+            key = f"{h['owner']}|{h['account']}"
+            accounts[key] = accounts.get(key, 0) + h["value_krw"]
+    if balance and financial_read_ok and statuses["balance"]["state"] == "ok":
+        matched = sum(accounts.values()) == balance["monthly_accounts"]
+        print("::notice title=Sheet reconciliation::" + ("Matched" if matched else "Account and monthly totals differ"))
+    else:
+        print("::warning title=Sheet reconciliation::Current balances could not be verified")
     cities        = _block("cities", sheets_cities.fetch_cities, now.date())
     realestate    = _block("real_estate", real_estate.fetch_real_estate, prev.get("real_estate"))
     officetel     = _block("officetel", lambda _d: sheets_officetel.fetch_officetel(), now.date())
@@ -456,6 +454,7 @@ def main():
         "fire": fire or None,
         "monthly": monthly or None,
         "asset_history": asset_history or None,
+        "balance": balance,
         "liabilities": liabilities,
         "spending": spending or None,
         "annual_flow": annual_flow or None,

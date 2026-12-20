@@ -57,3 +57,20 @@ test('news retrieval time is independent from market publication',()=>{
   assert.equal(cp.news_at,'2026-10-23T03:00:00Z');
   assert.equal(cp.live_at,'2026-10-23T04:00:00Z');
 });
+
+test('sheet balances replace old holdings, deposits and debt without adding KB twice',()=>{
+  const ctx=liveContext();
+  const snap={assets:[{name:'A',category:'부동산',value_krw:600},{category:'주식',owner:'old',value_krw:70},{category:'전세보증금',value_krw:20}]};
+  const live={financial:{holdings:[{owner:'new',value_krw:100},{owner:'new',value_krw:12}]},
+    balance:{month:'2026-12',assets:[{category:'부동산',name:'A',value_krw:500},{category:'현금',value_krw:18}]},
+    liabilities:[{amount_krw:30}]};
+  ctx.applyLive(snap,live);
+  assert.equal(snap.assets.length,3);
+  assert.equal(snap.gross_krw,630);
+  assert.equal(snap.net_krw,600);
+  assert.equal(snap.assets[1].kb.value_krw,600);
+  live.financial.holdings[0].value_krw=0;
+  live.liabilities=[];
+  ctx.applyLive(snap,live);
+  assert.equal(snap.net_krw,530);
+});

@@ -109,8 +109,7 @@ def fetch_liabilities(today: Optional[date] = None, strict: bool = False) -> Lis
                 "amount_krw": round(amount),
                 "note": f"★월별자산 {asof}" + (" · 파크하비오 보증금 조달" if r == 30 else ""),
             })
-        total = sum(l["amount_krw"] for l in out)
-        print(f"OK: 부채 {len(out)}건 {total/1e8:.2f}억 (★월별자산 {asof})")
+        print(f"OK: 부채 {len(out)}건 (★월별자산 {asof})")
         return out
     except Exception as e:  # noqa: BLE001
         if strict:
@@ -162,8 +161,7 @@ def fetch_residence_deposits(today: Optional[date] = None) -> List[Dict]:
             out.append({"name": label, "owner": owner, "value_krw": round(amount),
                         "note": f"★월별자산 {asof} 기준"})
         if out:
-            total = sum(d["value_krw"] for d in out)
-            print(f"OK: 거주 전세보증금 {len(out)}건 {total/1e8:.2f}억 (★월별자산 {asof})")
+            print(f"OK: 거주 전세보증금 {len(out)}건 (★월별자산 {asof})")
         return out
     except Exception as e:  # noqa: BLE001
         print(f"WARN: 거주 전세보증금 읽기 실패 ({type(e).__name__}: {e}) — yaml 폴백")
@@ -232,6 +230,46 @@ def fetch_asset_history(today: Optional[date] = None) -> Dict[str, Any]:
     except Exception as e:  # noqa: BLE001
         print(f"WARN: 자산 이력 읽기 실패 ({type(e).__name__}: {e})")
         return {}
+
+
+def fetch_balance(today: date) -> Dict:
+    """Read non-brokerage assets and debt from one cached monthly grid."""
+    grid, col, month = _current(today)
+    if grid is None or col is None:
+        raise ValueError("Missing monthly balance")
+
+    def amount(row):
+        value = grid[row - 1][col] if len(grid[row - 1]) > col else None
+        if value in (None, "") and row not in (16, 25, 37, 38):
+            return 0
+        if not isinstance(value, (float, int)):
+            raise ValueError("Invalid monthly balance cell")
+        return round(value)
+
+    assets = []
+    other = 0
+    for row in range(sm.RE_ROW_FIRST, sm.RE_ROW_LAST + 1):
+        name = _label(grid, row)
+        if not name:
+            continue
+        value = amount(row)
+        if any(word in name for word in ("회사주식", "원달러", "엔화", "외화")):
+            other += value
+        elif value:
+            owner = str(grid[row - 1][3] or "공동").strip()
+            assets.append({"name": name, "owner": sm._OWNER_KR.get(owner, owner),
+                           "category": "전세보증금" if "전세" in name else "부동산",
+                           "value_krw": value})
+    if other:
+        assets.append({"name": "회사주식·외화", "category": "현금", "owner": "공동",
+                       "value_krw": other})
+    debts = fetch_liabilities(today, strict=True)
+    gross = amount(16) + sum(a["value_krw"] for a in assets)
+    debt = sum(d["amount_krw"] for d in debts)
+    if gross != amount(25) or debt != amount(37) or gross - debt != amount(38):
+        raise ValueError("Monthly balance does not reconcile")
+    return {"month": month, "assets": assets, "liabilities": debts,
+            "monthly_accounts": amount(16), "monthly_net": amount(38)}
 
 
 if __name__ == "__main__":

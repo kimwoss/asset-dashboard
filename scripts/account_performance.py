@@ -38,7 +38,7 @@ def calculate(fin, history, anchors=None):
                     continue
                 symbol = _yf_symbol(ticker)
                 series = history.get(symbol) or []
-                if not series or not h.get("price_live"):
+                if not series or not (h.get("price_live") or fin.get("valuation_source") == "sheet"):
                     missing.append(h.get("name") or ticker)
                     continue
                 anchor = (anchors or {}).get(symbol) or max(day for day, _ in series)
@@ -63,7 +63,7 @@ def calculate(fin, history, anchors=None):
                                     "pct": (current / base - 1) * 100, "base_dates": sorted(dates)}
         accounts.append({"owner": owner, "account": account, "current_krw": current, "periods": periods})
     return {"method": "current_positions_price_only", "accounts": accounts,
-            "asof": fin.get("quotes_asof"), "includes_fx": True}
+            "asof": fin.get("sheet_read_at") or fin.get("quotes_asof"), "includes_fx": True}
 
 
 def fetch_account_performance(fin):
