@@ -10,7 +10,7 @@ function dataTime(value) {
 }
 function dataAge(value, now = Date.now()) {
   const time = dataTime(value);
-  return time == null ? null : Math.max(0, Math.floor((now - time) / 60000));
+  return time == null || time > now + 60_000 ? null : Math.max(0, Math.floor((now - time) / 60000));
 }
 function ageLabel(value, now = Date.now()) {
   const age = dataAge(value, now);
@@ -66,6 +66,16 @@ function dataHealth(snap, live, now = Date.now()) {
   return { published, publicationAge, blocks, warnings,
     state: !live ? "snapshot" : live._connection_error || publicationAge == null || publicationAge > 22 || warnings.length ? "attention" : "ok" };
 }
+function marketIndicator(health, live) {
+  const block = health.blocks.find(b => b.key === "market");
+  if (live?._connection_error) return "연결 실패 · 이전 시세";
+  if (block.state === "error") return "수집 실패 · 이전 시세";
+  if (live?.market_closed) return "시장 휴장";
+  if (live?.market?.pending) return "개장 후 일부 시세 대기";
+  if (block.state === "stale") return "시세 갱신 지연";
+  if (block.state !== "ok") return "시세 수집 시각 미확인";
+  return "";
+}
 function presentValue(object, key) { return object != null && Object.hasOwn(object, key) && object[key] != null; }
 if (typeof module !== "undefined" && module.exports)
-  module.exports = { dataTime, dataAge, ageLabel, kstDay, dataHealth, presentValue, quoteSourceLabel };
+  module.exports = { marketIndicator, dataTime, dataAge, ageLabel, kstDay, dataHealth, presentValue, quoteSourceLabel };

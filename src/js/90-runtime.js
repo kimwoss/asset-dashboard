@@ -99,16 +99,20 @@ function applyLive(snap, live) {
         const merged = live[k].map(row => {
           const previous = rows.find(item => item.name === row.name);
           const incomingTime = dataTime(row.price_at), previousTime = dataTime(previous?.price_at);
-          if (previousTime != null && (incomingTime == null || incomingTime < previousTime) && (!row.asof || !previous.asof || row.asof <= previous.asof)) return previous;
-          return previous?.asof && (!row.asof || row.asof < previous.asof) ? previous : row;
+          if (previousTime != null && incomingTime != null) {
+            return incomingTime < previousTime ? previous : row;
+          }
+          if (previous?.asof && (!row.asof || row.asof < previous.asof)) return previous;
+          if (previousTime != null && (!previous.asof || row.asof === previous.asof)) return previous;
+          return row;
         });
         snap.checkpoint[k] = [...merged, ...rows.filter(row => !merged.some(item => item.name === row.name))];
-        applied = true;
+        applied ||= merged.some((row, i) => row === live[k][i]);
       }
     // 뉴스도 실시간(30분)으로 덮어쓴다 — 07:00 모닝 뉴스가 온종일 옛것으로 남던 문제 해결
     if (Array.isArray(live.news)) { snap.checkpoint.news = live.news; snap.checkpoint.news_live = true; snap.checkpoint.news_at = live._fetched?.news || null; }
     // 실시간 시세가 실제로 붙었을 때만 기준시각을 남긴다 → 체크포인트가 '실시간' 배지를 켠다
-    if (applied) snap.checkpoint.live_at = live.updated_at || null;
+    if (applied) snap.checkpoint.live_at = live.updated_at || live.updated_iso || null;
     // 장이 닫혀 있으면 배지가 "실시간"이라 말하지 않게 한다 — 값이 안 변하는 게 정상이다
     snap.checkpoint.market_closed = !!live.market_closed;
     snap.checkpoint.market = live.market || null;
@@ -560,6 +564,9 @@ async function render({ skipUnchanged = false } = {}) {
   renderExperience(snap, live, net);
   lastRenderKey = renderKey;
   lastRenderSummary = liveAt ? `발행 ${liveAt} 기준` : `${snap.updated_at} 기준`;
+  const status = live?._connection_error ? "연결 실패 · 이전 자료 표시" : !live ? "일별 기록 표시"
+    : currentHealth.state === "ok" ? "조회 완료" : "일부 데이터 확인 필요";
+  lastRenderSummary = status + " · " + lastRenderSummary;
   return lastRenderSummary;
 }
 
@@ -647,8 +654,8 @@ async function main() {
       lastLoad = Date.now();
       // 자동 갱신은 조용히 한다 — 앱을 오갈 때마다 토스트가 뜨면 성가시다.
       if (!silent) {
-        flashUpdated();
-        showToast(snapshotOK ? `업데이트 완료 · ${freshness}` : `일별 자료는 이전 값 유지 · ${freshness}`);
+        if (snapshotOK && currentHealth.state === "ok") flashUpdated();
+        showToast(snapshotOK ? freshness : `일별 자료는 이전 값 유지 · ${freshness}`);
       }
     } catch (e) {
       // 자동 갱신이 실패하면 화면을 건드리지 않고 그대로 둔다(기존 값이 남는 편이 빈 화면보다 낫다)

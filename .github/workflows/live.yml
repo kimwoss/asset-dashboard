@@ -1,7 +1,7 @@
 name: update-live-quotes
 
 # 시세·시트 블록을 자주 갱신 — 07:00 스냅샷을 온종일 보는 문제 해결용.
-# 주기 장중 5분 · 장외 15분 (tools/trigger_live.gs). 브라우저는 개장·KB 갱신 창에서
+# 장중 5분 · 장외 15분 호출 사이에 1회 추가 수집한다. 브라우저는 개장·KB 갱신 창에서
 # 최신 발행본을 30초마다 캐시 우회 조회한다. 조회 주기와 원자료 거래 시각은 별도다.
 # 블록마다 수명(TTL)이 달라 매 실행 시트 왕복은 T1 두 블록뿐이라, 주기를 당겨도 쿼터는
 # 거의 늘지 않는다. 바깥 API 한도는 update_live.py TTL_MIN이 블록별로 지킨다.
@@ -44,7 +44,7 @@ concurrency:
 
 jobs:
   live:
-    timeout-minutes: 10
+    timeout-minutes: 14
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -56,8 +56,13 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
+      - name: Plan midpoint collection for regular triggers
+        id: cadence
+        if: github.event_name == 'workflow_dispatch' && inputs.fresh == ''
+        run: python tools/live_cadence.py >> "$GITHUB_OUTPUT"
+
       - name: Update live quotes
-        env:
+        env: &collector_env
           ASSET_PASSPHRASE: ${{ secrets.ASSET_PASSPHRASE }}
           # 시트를 방금 고쳤을 때 캐시를 건너뛴다 (비우면 종전대로 수명 적용)
           FRESH_BLOCKS: ${{ inputs.fresh }}
@@ -85,7 +90,7 @@ jobs:
       - name: Publish to live-data branch
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
+        run: &publish_live |
           # 고아 브랜치에 live.enc 하나만. 매번 새로 만들어 force push →
           # 히스토리가 1커밋으로 고정되고 main은 건드리지 않는다.
           # 브라우저는 raw.githubusercontent.com/<repo>/live-data/live.enc 로 직접 받는다
@@ -102,3 +107,24 @@ jobs:
           git remote add publish "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
           bash "$GITHUB_WORKSPACE/tools/push-live.sh" publish
           echo "live-data 브랜치 갱신 완료"
+
+      - name: Wait until midpoint of the trigger interval
+        if: steps.cadence.outputs.target != ''
+        id: midpoint
+        run: |
+          remaining=$(( ${{ steps.cadence.outputs.target }} - $(date +%s) ))
+          if (( remaining > 0 )); then
+            sleep "$remaining"
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Collect midpoint quotes
+        if: steps.midpoint.outputs.ready == 'true'
+        env: *collector_env
+        run: python scripts/update_live.py
+
+      - name: Publish midpoint quotes
+        if: steps.midpoint.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: *publish_live

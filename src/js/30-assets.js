@@ -276,12 +276,8 @@ function renderCheckpoint(cp, finBlock) {
   if (brief.sameDay) h += fortuneHtml(cp.fortune);
 
   // 지수 · 환율 — 제목은 고정("미국 지수" 등)으로, 실시간 여부는 기준시각 배지로 알린다.
-  // cp.live_at 은 30분 시세 잡(live.enc)이 붙었을 때만 채워진다. 없으면 07:00 스냅샷.
   const badge = cp.live_at
-    ? (cp.market_closed
-        // 장이 닫혔는데 '실시간'이라 적으면, 값이 안 변하는 것을 고장으로 읽게 된다.
-        ? `<span class="live-badge off">시장 휴장 · ${esc(cp.live_at)} 발행</span>`
-        : `<span class="live-badge on"><span class="dot"></span>시세 발행 ${esc(cp.live_at)} · 종목별 가격 기준일 확인</span>`)
+    ? `<span class="live-badge off" data-market-publication="${esc(cp.live_at)}">시세 발행 ${esc(cp.live_at)}</span>`
     : `<span class="live-badge off">모닝 리포트 스냅샷 · ${esc(cp.date_label)}</span>`;
   const fg = cp.fear_greed || {};
   const fgLine = typeof fg.score === "number" && Number.isFinite(fg.score) && fg.score >= 0 && fg.score <= 100

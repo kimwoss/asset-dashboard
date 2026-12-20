@@ -6,6 +6,18 @@ function openHealth() {
 function renderDataHealth(snap, live) {
   currentHealth = dataHealth(snap, live);
   const h = currentHealth;
+  // 발행본이 같아도 시간이 흐르면 배지 상태는 달라진다.
+  const badge = document.querySelector("[data-market-publication]");
+  if (badge) {
+    const status = marketIndicator(h, live);
+    badge.className = "live-badge " + (status ? "off" : "on");
+    badge.textContent = (status ? status + " · " : "") + "시세 발행 " + badge.dataset.marketPublication;
+    if (!status) {
+      const dot = document.createElement("span");
+      dot.className = "dot";
+      badge.prepend(dot);
+    }
+  }
   const label = h.state === "snapshot" ? "일별 기록 표시 중" : h.state === "ok" ? "데이터 상태 확인" : "일부 데이터 확인 필요";
   const button = document.getElementById("data-status");
   button.hidden = false;

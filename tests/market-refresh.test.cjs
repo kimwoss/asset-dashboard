@@ -69,3 +69,27 @@ test('auto live refresh does not wait for a failing daily snapshot',async()=>{
   assert.equal(c.baseSnap.updated_at,'old');
   assert.equal(c.histText,'old-history');
 });
+test('market indicator ages without a new publication and warns on fallback',()=>{
+  const {marketIndicator}=require('../src/js/05-data-health.js');
+  const now=Date.parse('2026-11-20T00:02:00Z');
+  const live={market:{},_fetched:{market:new Date(now).toISOString()}};
+  const indicator=minutes=>marketIndicator(dataHealth({},live,now+minutes*60000),live);
+  assert.equal(indicator(0),'');
+  assert.match(indicator(9),/지연/);
+  assert.match(indicator(-5),/미확인/);
+  live.market.pending=1;
+  assert.match(indicator(0),/대기/);
+  live.market_closed=true;
+  assert.match(indicator(9),/휴장/);
+  live._connection_error=true;
+  assert.match(indicator(0),/이전 시세/);
+});
+test('actual timestamps outrank conflicting date labels and rejected rows cannot renew the badge',()=>{
+  const c=context();
+  const cp=JSON.parse(vm.runInContext(`
+    const s={checkpoint:{us:[{name:'A',asof:'2026-11-19',price_at:'2026-11-20T01:00Z',price:10}]}};
+    applyLive(s,{updated_at:'2026-11-20T02:00Z',us:[{name:'A',asof:'2026-11-20',price_at:'2026-11-20T00:00Z',price:9}]});
+    JSON.stringify(s.checkpoint)`,c));
+  assert.equal(cp.us[0].price,10);
+  assert.equal(cp.live_at,undefined);
+});
