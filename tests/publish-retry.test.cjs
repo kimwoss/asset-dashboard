@@ -56,3 +56,26 @@ for (const message of ['fatal: Authentication failed', 'remote: GH006: Protected
     assert.deepEqual(r.delays, []);
   });
 }
+
+const bare403 = "fatal: unable to access 'https://github.com/example/repo.git/': The requested URL returned error: 403";
+test('an isolated bare HTTP 403 gets one delayed retry', t => {
+  const r = publish(t, [bare403]);
+  assert.equal(r.status, 0);
+  assert.equal(r.calls.length, 2);
+  assert.deepEqual(r.delays, ['20']);
+});
+test('repeated bare HTTP 403 remains a failed publication', t => {
+  const r = publish(t, [bare403, bare403]);
+  assert.equal(r.status, 1);
+  assert.equal(r.calls.length, 2);
+  assert.deepEqual(r.delays, ['20']);
+  assert.match(r.stdout, /::error::/);
+});
+for (const denial of ['remote: Write access to repository not granted.', 'remote: GH013: Repository rule violations found', 'fatal: Authentication failed', 'remote: Permission denied']) {
+  test(`explicit denial with HTTP 403 stops immediately: ${denial}`, t => {
+    const r = publish(t, [denial + '\n' + bare403]);
+    assert.equal(r.status, 1);
+    assert.equal(r.calls.length, 1);
+    assert.deepEqual(r.delays, []);
+  });
+}
