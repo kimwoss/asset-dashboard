@@ -31,19 +31,14 @@ def session_day(symbol, now):
 
 
 def valid_tick(symbol, at, now, opened):
-    from quotes import _market
+    from quotes import _market, _is_open
     if at is None or at > now + timedelta(seconds=30):
         return False
     market = _market(symbol)
     zone = ZoneInfo("America/New_York" if market == "US" else "UTC" if market == "FX" else "Asia/Seoul")
     local = at.astimezone(zone)
-    minute = local.hour * 60 + local.minute
-    if market in ("KRX", "US"):
-        if local.weekday() >= 5:
-            return False
-        lo, hi = (540, 930) if market == "KRX" else (570, 960)
-        if not lo <= minute <= hi:
-            return False
+    if market in ("KRX", "US") and not _is_open(market, at):
+        return False
     if opened and (local.date() != session_day(symbol, now) or now - at > timedelta(minutes=30)):
         return False
     return True
