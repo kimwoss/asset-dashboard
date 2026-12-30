@@ -39,19 +39,25 @@ def _market(sym: str) -> str:
 
 
 def _is_open(market: str, now: Optional[datetime] = None) -> bool:
-    """지금 그 시장이 열려 있나 — 시계만 본다(휴장일은 '봉이 신선한가'로 따로 거른다)."""
+    """정규장 시간과 공식적으로 확인된 연말·연초 거래소 예외를 적용한다.
+
+    날짜는 각 거래소 현지 시간 기준. 다른 휴장일은 아직 별도로 보강해야 한다.
+    KRX: https://kind.krx.co.kr/external/2026/12/17/000119/20261216003059/99303.htm
+    NYSE: https://www.nyse.com/trade/hours-calendars
+    """
     now = now or datetime.now(KST)
     now = now.astimezone(KST)
     wd = now.weekday()
     if market == "KRX":
-        if wd >= 5:
+        if wd >= 5 or now.date().isoformat() in {"2026-12-31", "2027-01-01"}:
             return False
         t = now.hour * 60 + now.minute
-        return 9 * 60 <= t <= 15 * 60 + 30
+        start = 10 * 60 if now.date().isoformat() == "2027-01-04" else 9 * 60
+        return start <= t <= 15 * 60 + 30
     if market == "US":
         from zoneinfo import ZoneInfo
         ny = now.astimezone(ZoneInfo("America/New_York"))
-        if ny.weekday() >= 5:
+        if ny.weekday() >= 5 or ny.date().isoformat() == "2027-01-01":
             return False
         t = ny.hour * 60 + ny.minute
         return 9 * 60 + 30 <= t <= 16 * 60
