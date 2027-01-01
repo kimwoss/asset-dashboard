@@ -17,7 +17,7 @@ name: update-live-quotes
 on:
   push:
     branches: [main]
-    paths: [scripts/sheets_family.py, scripts/sheets_cities.py, scripts/market_quotes.py, scripts/real_estate.py, scripts/quotes.py, scripts/update_live.py]
+    paths: [.github/workflows/live.yml, scripts/year_rollover.py, scripts/sheets_*.py, scripts/market_quotes.py, scripts/real_estate.py, scripts/quotes.py, scripts/update_live.py]
   schedule:
     # 폴백 전용 — 정시 발화는 tools/trigger_live.gs(Apps Script)가 담당한다.
     # 종전엔 여기도 */30이라 dispatch와 계속 겹쳤다. 러너 배정이 밀리는 시간대에는
@@ -79,6 +79,9 @@ jobs:
             if [[ "${{ github.event.schedule }}" == "12 1 1,20 12 *" ]]; then
               python scripts/year_rollover.py --rehearse
             fi
+            if [[ "$(TZ=Asia/Seoul date +%m%d)" == 0101 ]]; then
+              echo "VERIFY_CALENDAR=true" >> "$GITHUB_ENV"
+            fi
             if [[ "$(TZ=Asia/Seoul date +%m)" == 01 || "$GITHUB_EVENT_NAME" == schedule ]]; then
               python scripts/year_rollover.py --apply
             fi
@@ -124,7 +127,7 @@ jobs:
           echo "live-data 브랜치 갱신 완료"
 
       - name: Verify published encrypted balances against ledger
-        if: github.event_name == 'push' || env.YEAR_ROLLED == 'true'
+        if: github.event_name == 'push' || env.YEAR_ROLLED == 'true' || env.VERIFY_CALENDAR == 'true'
         env:
           ASSET_PASSPHRASE: ${{ secrets.ASSET_PASSPHRASE }}
         run: python scripts/verify_published.py "$PUBLISHED_REV"
