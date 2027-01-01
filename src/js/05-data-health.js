@@ -56,7 +56,13 @@ function dataHealth(snap, live, now = Date.now()) {
       : live?._fetched?.[key];
     const age = dataAge(time, now);
     const sourceError = (key === "cities" && !!live?.cities?.broken?.length) || (key === "real_estate" && !!live?.real_estate?.errors?.length);
-    const pending = (key === "market" && (live?.market?.pending || live?.market?.delayed)) || (key === "real_estate" && live?.real_estate?.pending?.length);
+    const expected = kstDay(now).slice(0,4);
+    const sourceYear = {financial:live?.financial?.year, spending:live?.spending?.year,
+      fire:live?.fire?.current_year, balance:live?.balance?.month?.slice(0,4),
+      simulation:live?.simulation?.series?.[0]?.year?.match?.(/[0-9]{4}/)?.[0]}[key];
+    const wrongYear = sourceYear != null && String(sourceYear) !== expected;
+    if (wrongYear) note = sourceYear + "년 자료 · 새해 갱신 대기";
+    const pending = wrongYear || (key === "market" && (live?.market?.pending || live?.market?.delayed)) || (key === "real_estate" && live?.real_estate?.pending?.length);
     const state = meta?.state === "error" || sourceError ? "error" : !available ? "snapshot" : age == null ? "unknown" : (pending || age > limit || (key === "checkpoint" && kstDay(dataTime(time)) !== kstDay(now))) ? "stale" : "ok";
     const kbDate = (live?.real_estate?.assets || []).map(a => a.asof).filter(Boolean).sort()[0];
     return { key, label, time, age, state, note, sourceTime: key === "financial" ? live?.financial?.quotes_asof : key === "real_estate" ? kbDate : null,

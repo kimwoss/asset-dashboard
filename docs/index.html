@@ -1617,6 +1617,7 @@ header h1.brand-lockup::before { font-size:9px; line-height:1.2; font-weight:600
   </section>
 
   <section class="card" id="sp-archive" hidden>
+    <div class="seg" id="archive-years" style="flex-wrap:wrap"></div>
     <h2 id="sp-archive-year"></h2>
     <div class="tbl-scroll"><table id="sp-archive-table"></table></div>
     <div class="goal-sub">과거 장부 기준 · 투자와 기타 자금이동 제외 · 단위 원</div>
@@ -1651,7 +1652,7 @@ header h1.brand-lockup::before { font-size:9px; line-height:1.2; font-weight:600
   </section>
 
   <section class="card">
-    <h2>계획대로 세팅했을 때 예상 건강보험료 <span class="cf-tag">2027년 기준</span></h2>
+    <h2>계획대로 세팅했을 때 예상 건강보험료 <span class="cf-tag" id="health-rate-year">2027년 기준</span></h2>
     <div id="cf-hi"></div>
     <div class="goal-sub" id="cf-hi-note" style="margin-top:12px"></div>
   </section>
@@ -1711,6 +1712,7 @@ header h1.brand-lockup::before { font-size:9px; line-height:1.2; font-weight:600
 
 <div id="tab-review" style="display:none">
   <div class="seg" id="review-years" style="flex-wrap:wrap"></div>
+  <p class="goal-sub" id="review-empty" hidden></p>
   <section class="card" id="review-best-card">
     <h2 id="review-best-h2">올해의 베스트</h2>
     <div class="rv-grid" id="review-best"></div>
@@ -1855,7 +1857,13 @@ function dataHealth(snap, live, now = Date.now()) {
       : live?._fetched?.[key];
     const age = dataAge(time, now);
     const sourceError = (key === "cities" && !!live?.cities?.broken?.length) || (key === "real_estate" && !!live?.real_estate?.errors?.length);
-    const pending = (key === "market" && (live?.market?.pending || live?.market?.delayed)) || (key === "real_estate" && live?.real_estate?.pending?.length);
+    const expected = kstDay(now).slice(0,4);
+    const sourceYear = {financial:live?.financial?.year, spending:live?.spending?.year,
+      fire:live?.fire?.current_year, balance:live?.balance?.month?.slice(0,4),
+      simulation:live?.simulation?.series?.[0]?.year?.match?.(/[0-9]{4}/)?.[0]}[key];
+    const wrongYear = sourceYear != null && String(sourceYear) !== expected;
+    if (wrongYear) note = sourceYear + "년 자료 · 새해 갱신 대기";
+    const pending = wrongYear || (key === "market" && (live?.market?.pending || live?.market?.delayed)) || (key === "real_estate" && live?.real_estate?.pending?.length);
     const state = meta?.state === "error" || sourceError ? "error" : !available ? "snapshot" : age == null ? "unknown" : (pending || age > limit || (key === "checkpoint" && kstDay(dataTime(time)) !== kstDay(now))) ? "stale" : "ok";
     const kbDate = (live?.real_estate?.assets || []).map(a => a.asof).filter(Boolean).sort()[0];
     return { key, label, time, age, state, note, sourceTime: key === "financial" ? live?.financial?.quotes_asof : key === "real_estate" ? kbDate : null,
@@ -3452,14 +3460,29 @@ function renderSpending(sp, liabs) {
   if (!sp || !sp.categories || !sp.categories.length) { if (tabBtn) tabBtn.style.display = "none"; return; }
 
   if (tabBtn) tabBtn.style.display = "";
-  const archive = sp.archive || [];
-  document.getElementById("sp-archive").hidden = !archive.length;
-  if (archive.length) {
-    const money = value => value.toLocaleString("ko-KR");
-    document.getElementById("sp-archive-year").textContent = archive[0].year + "년 월별 결산";
-    document.getElementById("sp-archive-table").innerHTML =
-      "<thead><tr><th>월</th><th>소득</th><th>지출</th><th>순잉여</th></tr></thead><tbody>" +
-      archive.map(r => `<tr><td>${Number(r.month)}월</td><td>${money(r.income)}</td><td>${money(r.expense)}</td><td>${money(r.income-r.expense)}</td></tr>`).join("") + "</tbody>";
+  const archives = sp.archives || (sp.archive ? [sp.archive] : []);
+  document.getElementById("sp-archive").hidden = !archives.length;
+  if (archives.length) {
+    const seg = document.getElementById("archive-years");
+    const money = value => Number(value).toLocaleString("ko-KR");
+    const draw = archive => {
+      const year = Number(archive[0].year);
+      seg.dataset.selected = String(year);
+      seg.querySelectorAll("button").forEach(btn => btn.classList.toggle("on", Number(btn.dataset.year) === year));
+      document.getElementById("sp-archive-year").textContent = year + "년 월별 결산";
+      document.getElementById("sp-archive-table").innerHTML =
+        "<thead><tr><th>월</th><th>소득</th><th>지출</th><th>순잉여</th></tr></thead><tbody>" +
+        archive.map(r => `<tr><td>${Number(r.month)}월</td><td>${money(r.income)}</td><td>${money(r.expense)}</td><td>${money(r.income-r.expense)}</td></tr>`).join("") + "</tbody>";
+    };
+    const latest = Number(archives[0][0].year);
+    const keep = Number(seg.dataset.latest) === latest && Number(seg.dataset.selected);
+    seg.dataset.latest = String(latest);
+    seg.innerHTML = archives.length > 1 ? archives.map(a => `<button class="seg-btn" data-year="${Number(a[0].year)}">${Number(a[0].year)}년</button>`).join("") : "";
+    seg.onclick = event => {
+      const selected = archives.find(a => a[0].year === Number(event.target.dataset.year));
+      if (selected) draw(selected);
+    };
+    draw(archives.find(a => a[0].year === keep) || archives[0]);
   }
   for (const id of ["sp-bars", "sp-donuts", "sp-table"]) {
     document.getElementById(id).closest("section").hidden = !!sp.pending;
@@ -3813,6 +3836,9 @@ function cfHealthInsurance(taxableDiv) {
 }
 
 function renderCashflow(fin, fire) {
+  const rateYear = document.getElementById("health-rate-year");
+  if (rateYear) rateYear.textContent = Number(kstDay().slice(0,4)) > 2027
+    ? "2027년 요율로 추정 · 올해 고시 확인 필요" : "2027년 기준";
   const tabBtn = document.querySelector('.tab[data-tab="cashflow"]');
   if (!fin || !(fin.holdings || []).length) { if (tabBtn) tabBtn.style.display = "none"; return; }
   if (tabBtn) tabBtn.style.display = "";
@@ -4527,10 +4553,18 @@ function renderReview(rv) {
   const tabBtn = document.querySelector('.tab[data-tab="review"]');
   if (!rv || !rv.years || !rv.years.length) { if (tabBtn) tabBtn.style.display = "none"; return; }
   const seg = document.getElementById("review-years");
-  seg.innerHTML = rv.years.map(y => `<button class="seg-btn" data-y="${y}">${y}</button>`).join("");
+  const thisYear = Number(kstDay().slice(0,4));
+  const options = rv.header_years?.includes(thisYear) ? [...new Set([thisYear,...rv.years])] : rv.years;
+  const previous = seg.dataset.calendar === String(thisYear) ? Number(seg.dataset.selection) : null;
+  seg.dataset.calendar = String(thisYear);
+  seg.innerHTML = options.map(y => `<button class="seg-btn" data-y="${y}">${y}</button>`).join("");
 
   const draw = year => {
     const d = rv.byYear[String(year)] || { best: [], months: [] };
+    seg.dataset.selection = String(year);
+    const empty = document.getElementById("review-empty");
+    empty.hidden = !!(d.best.length || d.months.length);
+    empty.textContent = year + "년 기록을 기다리고 있습니다. 이전 연도를 선택하면 지난 기록을 볼 수 있습니다.";
     for (const b of seg.querySelectorAll(".seg-btn")) b.classList.toggle("on", b.dataset.y == year);
     document.getElementById("review-best-h2").textContent = `${year} 베스트`;
     const bestCard = document.getElementById("review-best-card");
@@ -4550,9 +4584,7 @@ function renderReview(rv) {
     const b = ev.target.closest(".seg-btn"); if (!b) return;
     draw(+b.dataset.y);
   };
-  // 기본 선택 — 베스트가 채워진 가장 최근 연도 (진행 중이라 빈 올해는 건너뜀)
-  const rich = rv.years.find(y => (rv.byYear[String(y)]?.best || []).length >= 3);
-  draw(rich || rv.years[0]);
+  draw(options.includes(previous) ? previous : options[0]);
 }
 
 // ── 찾기 (하단 '무엇을 찾고 있나요?') ─────────────────────────────────────────
@@ -4858,8 +4890,9 @@ function renderFamily(family, status = {}) {
   }
   const yearNow = Number(new Intl.DateTimeFormat("en", { timeZone:"Asia/Seoul", year:"numeric" }).format(new Date()));
   const years = family.settings.map(r=>r[0]);
-  const old = Number(select.value);
-  const active = years.includes(old) ? old : years.includes(yearNow) ? yearNow : years.find(y=>y>=yearNow) ?? years[years.length-1];
+  const old = Number(select.dataset.calendar) === yearNow ? Number(select.value) : null;
+  select.dataset.calendar = String(yearNow);
+  const active = years.includes(old) ? old : years.includes(yearNow) ? yearNow : years.filter(y=>y<yearNow).at(-1) ?? years[0];
   select.innerHTML = years.map(y=>'<option value="'+esc(y)+'">'+esc(y)+'년</option>').join("");
   select.value = String(active);
   select.disabled = false;
@@ -4868,6 +4901,7 @@ function renderFamily(family, status = {}) {
   const stale = !validTime || Date.now()-receivedAt.getTime()>90*60000;
   label.textContent = (status.failed ? "최신 조회 실패 · 직전 자료" : stale ? "갱신 지연 · 직전 자료" : "구글 장부 연동 · 읽기 전용")
     + (validTime ? " · "+receivedAt.toLocaleString("ko-KR",{timeZone:"Asia/Seoul",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false})+" 기준" : "");
+  if (!years.includes(yearNow)) label.textContent += " · 올해 계획 미등록";
   function display() {
     const y = Number(select.value);
     const conf = family.settings.find(r=>r[0]===y);
@@ -5377,7 +5411,7 @@ async function render({ skipUnchanged = false } = {}) {
   // live를 이름 있는 변수로 받는다 — 아래 신선도 배지가 _fetched를 들여다봐야 한다.
   const live = await loadLive(appPassphrase);
   const snap = structuredClone(baseSnap);
-  const renderKey = `${baseSnap.updated_at}|${live?.updated_iso || live?.updated_at || "snapshot"}|${!!live?._connection_error}`;
+  const renderKey = `${kstDay()}|${baseSnap.updated_at}|${live?.updated_iso || live?.updated_at || "snapshot"}|${!!live?._connection_error}`;
   if (skipUnchanged && lastRenderKey === renderKey) { renderDataHealth(snap, live); return lastRenderSummary; }
   const liveAt = applyLive(snap, live);
 
@@ -5482,8 +5516,12 @@ async function render({ skipUnchanged = false } = {}) {
   // 올해 저축률 — 자산 3종이 '쌓인 결과'라면 이건 '쌓이는 속도'다. 같은 줄에 둔다.
   const flow = annualFlow(snap.annual_flow);
   const cur = flow[0];
-  if (cur) {
-    cards += kpiCard(`${cur.year}년 ${cur.year < Number(todayKST.slice(0,4)) ? "결산 " : ""}저축률`, cur.income > 0 ? cur.savingsRate.toFixed(1) + "%" : "소득 미입력",
+  const currentYear = Number(todayKST.slice(0,4));
+  if (cur && cur.year < currentYear) {
+    cards += kpiCard(currentYear + "년 저축률", "입력 대기",
+      cur.year + "년 결산 · " + (cur.income > 0 ? cur.savingsRate.toFixed(1) + "%" : "소득 미입력"));
+  } else if (cur) {
+    cards += kpiCard(`${cur.year}년 저축률`, cur.income > 0 ? cur.savingsRate.toFixed(1) + "%" : "소득 미입력",
       `순잉여 ${eokMan(cur.surplus)} · ${cur.months}개월 누계`);
   }
   document.getElementById("kpis").innerHTML = cards;
@@ -5586,10 +5624,12 @@ async function render({ skipUnchanged = false } = {}) {
   // 금융자산 탭 (★주식계좌)
   initTabs();
   renderFinancial(snap.financial);
-  const archived = snap.financial?.dividend_archive;
-  document.getElementById("dividend-archive").textContent = archived
-    ? archived.year + "년 말 보유 수량 기준 배당 추정 · 세전 " + fmtWon(archived.gross) + " · 세후 " + fmtWon(archived.net) + " · 실제 입금액은 증권사 내역에서 확인"
-    : "";
+  const dividendYears = [snap.financial?.dividend_archive, ...(snap.spending?.dividend_archives || [])]
+    .filter(Boolean).sort((a,b) => b.year-a.year);
+  document.getElementById("dividend-archive").innerHTML = dividendYears.map(item =>
+    esc(item.year + "년 " + (item.asof ? item.asof.slice(0,10) : "연말") + " 보유 수량 기준 배당 추정 · 세전 " +
+        fmtWon(item.gross) + " · 세후 " + fmtWon(item.net)) + "<br>").join("") +
+    (dividendYears.length ? "실제 입금액은 증권사 내역에서 확인하세요." : "");
   renderMonthly(snap.monthly);
   renderSpending(snap.spending, snap.liabilities);
   renderCashflow(snap.financial, snap.fire);   // 건보료·목표구성은 은퇴 시점 세팅(CF_OWN_*)+FIRE 목표 기준

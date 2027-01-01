@@ -17,7 +17,16 @@ import sheets_fire  # 인증 재사용 (같은 서비스 계정)
 import molit_deals   # 국토부 실거래 (호가와 나란히 보여주기 위함)
 
 SPREADSHEET_ID = "15m6P8BWXeMfsxIKdT4lh-2agRf9nYyQ-cnfu1HIRRts"
-TAB = "(ing)2027년 오피스텔"
+def listing_tab(titles):
+    from datetime import datetime, timedelta, timezone
+    year = datetime.now(timezone(timedelta(hours=9))).year
+    options = [(int(m[1]), title) for title in titles
+               if (m := re.fullmatch(r"[(]ing[)](20[0-9]{2})년 오피스텔", title))]
+    if not options:
+        raise ValueError("No listing source")
+    return max(options, key=lambda p: (p[0] == year, p[0]))[1]
+
+
 BLOCK = "A1:BZ200"   # 매물이 늘어도, 열을 더해도 잘리지 않게 넉넉히.
                      # BD→BH→BI로 세 번 잘렸다. 시트 끝까지 잡는 편이 낫다.
 
@@ -53,7 +62,8 @@ def fetch_officetel() -> Dict[str, Any]:
     try:
         import gspread
         gc = sheets_fire._authorize(gspread)
-        ws = gc.open_by_key(SPREADSHEET_ID).worksheet(TAB)
+        sheets = {w.title:w for w in gc.open_by_key(SPREADSHEET_ID).worksheets()}
+        ws = sheets[listing_tab(sheets)]
         grid = ws.get(BLOCK)
         # 매물링크는 =HYPERLINK("url","매물 보기") 수식이라 기본 조회로는 표시문구만 온다.
         # 그대로 href에 넣으면 상대경로가 되어 대시보드에서 404가 났다. 수식을 따로 읽어

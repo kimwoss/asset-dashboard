@@ -106,14 +106,13 @@ ANNUAL_COLS = {5: "2021", 6: "2022", 7: "2023", 8: "2024", 9: "2025"}
 MONTH_START_COL = 10   # K = 2026년 1월
 MONTH_START = (2026, 1)
 MONTH_STEP = 2         # 월마다 [값, 증감률] 2칸
-LAST_MONTH = (2028, 4) # 시트가 뚫려 있는 마지막 달
+
 
 
 def month_col(y: int, m: int) -> Optional[int]:
     """(년, 월) → 값 칸 0-indexed 열. 시트 범위 밖이면 None."""
     idx = (y - MONTH_START[0]) * 12 + (m - MONTH_START[1])
-    last = (LAST_MONTH[0] - MONTH_START[0]) * 12 + (LAST_MONTH[1] - MONTH_START[1])
-    if idx < 0 or idx > last:
+    if idx < 0 or not 1 <= m <= 12:
         return None
     return MONTH_START_COL + MONTH_STEP * idx
 
@@ -164,7 +163,7 @@ def _col_a1(idx0: int) -> str:
 # 자기 범위를 따로 불러 ★월별자산만 실행당 5회 왕복했다. 값은 실행 중에 바뀌지 않으니
 # 넉넉한 범위(A1:BN40)로 한 번 읽어 모두가 나눠 쓴다 — 왕복 5회 → 1회.
 # 쓰기 뒤에는 반드시 버린다(_invalidate). 안 그러면 방금 기록한 이번 달 값을 못 본다.
-GRID_RANGE = "A1:BN40"
+GRID_RANGE = "1:40"
 _grid_cache = {}
 
 

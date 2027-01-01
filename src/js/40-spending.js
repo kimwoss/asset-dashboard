@@ -259,14 +259,29 @@ function renderSpending(sp, liabs) {
   if (!sp || !sp.categories || !sp.categories.length) { if (tabBtn) tabBtn.style.display = "none"; return; }
 
   if (tabBtn) tabBtn.style.display = "";
-  const archive = sp.archive || [];
-  document.getElementById("sp-archive").hidden = !archive.length;
-  if (archive.length) {
-    const money = value => value.toLocaleString("ko-KR");
-    document.getElementById("sp-archive-year").textContent = archive[0].year + "년 월별 결산";
-    document.getElementById("sp-archive-table").innerHTML =
-      "<thead><tr><th>월</th><th>소득</th><th>지출</th><th>순잉여</th></tr></thead><tbody>" +
-      archive.map(r => `<tr><td>${Number(r.month)}월</td><td>${money(r.income)}</td><td>${money(r.expense)}</td><td>${money(r.income-r.expense)}</td></tr>`).join("") + "</tbody>";
+  const archives = sp.archives || (sp.archive ? [sp.archive] : []);
+  document.getElementById("sp-archive").hidden = !archives.length;
+  if (archives.length) {
+    const seg = document.getElementById("archive-years");
+    const money = value => Number(value).toLocaleString("ko-KR");
+    const draw = archive => {
+      const year = Number(archive[0].year);
+      seg.dataset.selected = String(year);
+      seg.querySelectorAll("button").forEach(btn => btn.classList.toggle("on", Number(btn.dataset.year) === year));
+      document.getElementById("sp-archive-year").textContent = year + "년 월별 결산";
+      document.getElementById("sp-archive-table").innerHTML =
+        "<thead><tr><th>월</th><th>소득</th><th>지출</th><th>순잉여</th></tr></thead><tbody>" +
+        archive.map(r => `<tr><td>${Number(r.month)}월</td><td>${money(r.income)}</td><td>${money(r.expense)}</td><td>${money(r.income-r.expense)}</td></tr>`).join("") + "</tbody>";
+    };
+    const latest = Number(archives[0][0].year);
+    const keep = Number(seg.dataset.latest) === latest && Number(seg.dataset.selected);
+    seg.dataset.latest = String(latest);
+    seg.innerHTML = archives.length > 1 ? archives.map(a => `<button class="seg-btn" data-year="${Number(a[0].year)}">${Number(a[0].year)}년</button>`).join("") : "";
+    seg.onclick = event => {
+      const selected = archives.find(a => a[0].year === Number(event.target.dataset.year));
+      if (selected) draw(selected);
+    };
+    draw(archives.find(a => a[0].year === keep) || archives[0]);
   }
   for (const id of ["sp-bars", "sp-donuts", "sp-table"]) {
     document.getElementById(id).closest("section").hidden = !!sp.pending;
@@ -620,6 +635,9 @@ function cfHealthInsurance(taxableDiv) {
 }
 
 function renderCashflow(fin, fire) {
+  const rateYear = document.getElementById("health-rate-year");
+  if (rateYear) rateYear.textContent = Number(kstDay().slice(0,4)) > 2027
+    ? "2027년 요율로 추정 · 올해 고시 확인 필요" : "2027년 기준";
   const tabBtn = document.querySelector('.tab[data-tab="cashflow"]');
   if (!fin || !(fin.holdings || []).length) { if (tabBtn) tabBtn.style.display = "none"; return; }
   if (tabBtn) tabBtn.style.display = "";

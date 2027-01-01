@@ -530,10 +530,18 @@ function renderReview(rv) {
   const tabBtn = document.querySelector('.tab[data-tab="review"]');
   if (!rv || !rv.years || !rv.years.length) { if (tabBtn) tabBtn.style.display = "none"; return; }
   const seg = document.getElementById("review-years");
-  seg.innerHTML = rv.years.map(y => `<button class="seg-btn" data-y="${y}">${y}</button>`).join("");
+  const thisYear = Number(kstDay().slice(0,4));
+  const options = rv.header_years?.includes(thisYear) ? [...new Set([thisYear,...rv.years])] : rv.years;
+  const previous = seg.dataset.calendar === String(thisYear) ? Number(seg.dataset.selection) : null;
+  seg.dataset.calendar = String(thisYear);
+  seg.innerHTML = options.map(y => `<button class="seg-btn" data-y="${y}">${y}</button>`).join("");
 
   const draw = year => {
     const d = rv.byYear[String(year)] || { best: [], months: [] };
+    seg.dataset.selection = String(year);
+    const empty = document.getElementById("review-empty");
+    empty.hidden = !!(d.best.length || d.months.length);
+    empty.textContent = year + "년 기록을 기다리고 있습니다. 이전 연도를 선택하면 지난 기록을 볼 수 있습니다.";
     for (const b of seg.querySelectorAll(".seg-btn")) b.classList.toggle("on", b.dataset.y == year);
     document.getElementById("review-best-h2").textContent = `${year} 베스트`;
     const bestCard = document.getElementById("review-best-card");
@@ -553,9 +561,7 @@ function renderReview(rv) {
     const b = ev.target.closest(".seg-btn"); if (!b) return;
     draw(+b.dataset.y);
   };
-  // 기본 선택 — 베스트가 채워진 가장 최근 연도 (진행 중이라 빈 올해는 건너뜀)
-  const rich = rv.years.find(y => (rv.byYear[String(y)]?.best || []).length >= 3);
-  draw(rich || rv.years[0]);
+  draw(options.includes(previous) ? previous : options[0]);
 }
 
 // ── 찾기 (하단 '무엇을 찾고 있나요?') ─────────────────────────────────────────
@@ -861,8 +867,9 @@ function renderFamily(family, status = {}) {
   }
   const yearNow = Number(new Intl.DateTimeFormat("en", { timeZone:"Asia/Seoul", year:"numeric" }).format(new Date()));
   const years = family.settings.map(r=>r[0]);
-  const old = Number(select.value);
-  const active = years.includes(old) ? old : years.includes(yearNow) ? yearNow : years.find(y=>y>=yearNow) ?? years[years.length-1];
+  const old = Number(select.dataset.calendar) === yearNow ? Number(select.value) : null;
+  select.dataset.calendar = String(yearNow);
+  const active = years.includes(old) ? old : years.includes(yearNow) ? yearNow : years.filter(y=>y<yearNow).at(-1) ?? years[0];
   select.innerHTML = years.map(y=>'<option value="'+esc(y)+'">'+esc(y)+'년</option>').join("");
   select.value = String(active);
   select.disabled = false;
@@ -871,6 +878,7 @@ function renderFamily(family, status = {}) {
   const stale = !validTime || Date.now()-receivedAt.getTime()>90*60000;
   label.textContent = (status.failed ? "최신 조회 실패 · 직전 자료" : stale ? "갱신 지연 · 직전 자료" : "구글 장부 연동 · 읽기 전용")
     + (validTime ? " · "+receivedAt.toLocaleString("ko-KR",{timeZone:"Asia/Seoul",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false})+" 기준" : "");
+  if (!years.includes(yearNow)) label.textContent += " · 올해 계획 미등록";
   function display() {
     const y = Number(select.value);
     const conf = family.settings.find(r=>r[0]===y);

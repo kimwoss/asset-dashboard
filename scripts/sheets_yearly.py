@@ -24,14 +24,13 @@ TAB = "★연도별자산(자동수식)"
 
 YEAR_COL_FIRST = 5   # F열 = 2021 (0-indexed)
 YEAR_BASE = 2021
-YEAR_COL_LAST = 12   # M열 = 2028
-_BLOCK = "A1:M40"
+_BLOCK = "1:40"
 
 
 def year_col(year: int) -> Optional[int]:
     """연도 → 0-indexed 열. 범위 밖이면 None. (2021=F … 2026=K … 2028=M)"""
     c = YEAR_COL_FIRST + (year - YEAR_BASE)
-    return c if YEAR_COL_FIRST <= c <= YEAR_COL_LAST else None
+    return c if YEAR_COL_FIRST <= c else None
 
 
 def _grid(today: date):
@@ -181,8 +180,11 @@ def fetch_asset_history(today: Optional[date] = None) -> Dict[str, Any]:
     today = today or date.today()
     try:
         grid, cur_c, asof = _current(today)          # 현재 = ★월별자산 최신 완성 달
-        ygrid = _grid(today)                          # 전년 = ★연도별자산
-        y1_c = year_col(today.year - 1)
+        y1_c = sm.month_col(today.year - 1, 12)
+        if y1_c is not None and _cell(grid or [], 38, y1_c) > 0:
+            ygrid = grid
+        else:
+            ygrid, y1_c = _grid(today), year_col(today.year - 1)
         if grid is None or cur_c is None:
             return {}
         # 전년 격자를 못 읽으면 y1만 0으로 두고 현재·전월은 그대로 낸다

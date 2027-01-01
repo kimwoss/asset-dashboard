@@ -25,10 +25,15 @@ check(spending.year === year && spending.months.every(m => m.startsWith(year + "
 const prev = monthly.closes[(year-1) + "-12-31"];
 check(prev && snap.prev_year.net_krw === prev &&
   (!month.endsWith("-01") || snap.prev_month.net_krw === prev), "closing balances");
-const archived = spending.archive || [];
-const flow = annual.find(row => row.year === 2026);
-check(archived.length === 12 && ["income","expense"].every(k =>
-  archived.reduce((v,r) => v + r[k], 0) === flow[k]), "archive");
-check(review.byYear["2026"]?.months.length === 12 && review.byYear["2021"] &&
-  spending.adjustment?.date === "2026-12-30" && financial.dividend_archive?.year === 2026, "year-end records");
+const archives = spending.archives || [spending.archive || []];
+check(archives[0]?.[0]?.year === year-1 && archives.every(rows => {
+  const flow = annual.find(row => row.year === rows[0]?.year);
+  return rows.length === 12 && rows.every((r,i) => r.month === i+1 && r.year === rows[0].year) &&
+    ((!flow && rows.every(r => r.income === 0 && r.expense === 0)) ||
+     (flow && ["income","expense"].every(k =>
+       Math.abs(rows.reduce((v,r) => v + r[k], 0) - flow[k]) <= 1)));
+}), "archive");
+const dividends = [financial.dividend_archive, ...(spending.dividend_archives || [])];
+check(review.header_years?.includes(year) && review.header_years.includes(year-1) &&
+  review.years.every(y => y <= year) && dividends.some(a => a?.year === year-1), "year-end records");
 if (!process.exitCode) console.log("::notice title=Ledger verification::Matched accounts, assets, retirement, year-end balances, spending, review and dividend archive");

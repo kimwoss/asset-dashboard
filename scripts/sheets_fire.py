@@ -139,7 +139,8 @@ def _derive(d: Dict[str, Any]) -> Dict[str, Any]:
     """파생값 추가 — 목표연도, 소진 나이 숫자, 배우자 나이 기준."""
     year, accum = d.get("current_year") or 0, d.get("accum_years")
     if 2000 <= year <= 2100 and accum is not None and 0 <= accum <= 60:
-        d["target_year"] = year + accum
+        # After retirement, zero remaining years must not move the goal every January.
+        d["target_year"] = (1987 + d["retire_age"]) if d.get("retire_age") else year + accum
         d["target_month"] = RETIRE_TARGET_MONTH
     m = re.search(r"\d+", d.get("depletion_raw", ""))
     if m:

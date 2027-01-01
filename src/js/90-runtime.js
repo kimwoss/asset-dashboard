@@ -301,7 +301,7 @@ async function render({ skipUnchanged = false } = {}) {
   // live를 이름 있는 변수로 받는다 — 아래 신선도 배지가 _fetched를 들여다봐야 한다.
   const live = await loadLive(appPassphrase);
   const snap = structuredClone(baseSnap);
-  const renderKey = `${baseSnap.updated_at}|${live?.updated_iso || live?.updated_at || "snapshot"}|${!!live?._connection_error}`;
+  const renderKey = `${kstDay()}|${baseSnap.updated_at}|${live?.updated_iso || live?.updated_at || "snapshot"}|${!!live?._connection_error}`;
   if (skipUnchanged && lastRenderKey === renderKey) { renderDataHealth(snap, live); return lastRenderSummary; }
   const liveAt = applyLive(snap, live);
 
@@ -406,8 +406,12 @@ async function render({ skipUnchanged = false } = {}) {
   // 올해 저축률 — 자산 3종이 '쌓인 결과'라면 이건 '쌓이는 속도'다. 같은 줄에 둔다.
   const flow = annualFlow(snap.annual_flow);
   const cur = flow[0];
-  if (cur) {
-    cards += kpiCard(`${cur.year}년 ${cur.year < Number(todayKST.slice(0,4)) ? "결산 " : ""}저축률`, cur.income > 0 ? cur.savingsRate.toFixed(1) + "%" : "소득 미입력",
+  const currentYear = Number(todayKST.slice(0,4));
+  if (cur && cur.year < currentYear) {
+    cards += kpiCard(currentYear + "년 저축률", "입력 대기",
+      cur.year + "년 결산 · " + (cur.income > 0 ? cur.savingsRate.toFixed(1) + "%" : "소득 미입력"));
+  } else if (cur) {
+    cards += kpiCard(`${cur.year}년 저축률`, cur.income > 0 ? cur.savingsRate.toFixed(1) + "%" : "소득 미입력",
       `순잉여 ${eokMan(cur.surplus)} · ${cur.months}개월 누계`);
   }
   document.getElementById("kpis").innerHTML = cards;
@@ -510,10 +514,12 @@ async function render({ skipUnchanged = false } = {}) {
   // 금융자산 탭 (★주식계좌)
   initTabs();
   renderFinancial(snap.financial);
-  const archived = snap.financial?.dividend_archive;
-  document.getElementById("dividend-archive").textContent = archived
-    ? archived.year + "년 말 보유 수량 기준 배당 추정 · 세전 " + fmtWon(archived.gross) + " · 세후 " + fmtWon(archived.net) + " · 실제 입금액은 증권사 내역에서 확인"
-    : "";
+  const dividendYears = [snap.financial?.dividend_archive, ...(snap.spending?.dividend_archives || [])]
+    .filter(Boolean).sort((a,b) => b.year-a.year);
+  document.getElementById("dividend-archive").innerHTML = dividendYears.map(item =>
+    esc(item.year + "년 " + (item.asof ? item.asof.slice(0,10) : "연말") + " 보유 수량 기준 배당 추정 · 세전 " +
+        fmtWon(item.gross) + " · 세후 " + fmtWon(item.net)) + "<br>").join("") +
+    (dividendYears.length ? "실제 입금액은 증권사 내역에서 확인하세요." : "");
   renderMonthly(snap.monthly);
   renderSpending(snap.spending, snap.liabilities);
   renderCashflow(snap.financial, snap.fire);   // 건보료·목표구성은 은퇴 시점 세팅(CF_OWN_*)+FIRE 목표 기준

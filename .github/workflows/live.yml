@@ -24,6 +24,10 @@ on:
     # 그 겹침이 곧 '취소된 실행'이 되어 실패 알림 메일로 돌아왔다(2026-08-07 새벽).
     # 트리거가 죽었을 때만 받쳐 주면 되므로 시간당 1회로 낮춘다.
     - cron: "17 * * * *"
+    # January 1, 00:02 KST. Regular dispatches also check for missed runs.
+    - cron: "2 15 31 12 *"
+    # Validate the real layout without writing each December.
+    - cron: "12 1 1,20 12 *"
   workflow_dispatch:
     inputs:
       fresh:
@@ -70,7 +74,16 @@ jobs:
           GOOGLE_SHEETS_CREDENTIALS: ${{ secrets.GOOGLE_SHEETS_CREDENTIALS }}
           # 다음 후보집의 국토부 실거래(4시간 수명). 없으면 실거래 칸만 비고 나머지는 정상 발행.
           MOLIT_API_KEY: ${{ secrets.MOLIT_API_KEY }}
-        run: python scripts/update_live.py
+        run: &collect_live |
+          if [[ "$GITHUB_REF" == refs/heads/main ]]; then
+            if [[ "${{ github.event.schedule }}" == "12 1 1,20 12 *" ]]; then
+              python scripts/year_rollover.py --rehearse
+            fi
+            if [[ "$(TZ=Asia/Seoul date +%m)" == 01 || "$GITHUB_EVENT_NAME" == schedule ]]; then
+              python scripts/year_rollover.py --apply
+            fi
+          fi
+          python scripts/update_live.py
 
       - name: Verify family projection
         run: |
@@ -111,7 +124,7 @@ jobs:
           echo "live-data 브랜치 갱신 완료"
 
       - name: Verify published encrypted balances against ledger
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' || env.YEAR_ROLLED == 'true'
         env:
           ASSET_PASSPHRASE: ${{ secrets.ASSET_PASSPHRASE }}
         run: python scripts/verify_published.py "$PUBLISHED_REV"
@@ -129,10 +142,16 @@ jobs:
       - name: Collect midpoint quotes
         if: steps.midpoint.outputs.ready == 'true'
         env: *collector_env
-        run: python scripts/update_live.py
+        run: *collect_live
 
       - name: Publish midpoint quotes
         if: steps.midpoint.outputs.ready == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: *publish_live
+
+      - name: Verify rollover after midnight midpoint
+        if: steps.midpoint.outputs.ready == 'true' && env.YEAR_ROLLED == 'true'
+        env:
+          ASSET_PASSPHRASE: ${{ secrets.ASSET_PASSPHRASE }}
+        run: python scripts/verify_published.py "$PUBLISHED_REV"

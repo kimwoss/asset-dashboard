@@ -23,7 +23,7 @@ import sheets_fire
 
 SPREADSHEET_ID = sheets_fire.SPREADSHEET_ID
 TAB = "시각화"
-BLOCK = "A57:E70"   # 57행 헤더, 58행부터 연도
+BLOCK = "A57:E"   # 57행 헤더, 58행부터 연도
 
 
 def _num(v: Any) -> float:
@@ -58,7 +58,7 @@ def fetch_annual_flow() -> Optional[List[Dict[str, Any]]]:
             income, expense = _num(row[2]), _num(row[3])
             if not (1900 < year < 2200) or (income == 0 and expense == 0):
                 continue
-            months = int(_num(row[1])) or 12
+            months = int(_num(row[1])) or 1
             out.append({
                 "year": year,
                 "months": max(1, min(12, months)),  # 월평균 계산의 분모

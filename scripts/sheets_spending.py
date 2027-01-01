@@ -198,12 +198,27 @@ def fetch_spending(today: Optional[date] = None) -> Dict[str, Any]:
         adjustments = next((w for w in sheets if w.title == "결산조정"), None)
         if adjustments:
             try:
-                records = adjustments.get("A2:E4", value_render_option="UNFORMATTED_VALUE")
+                history = adjustments.get("A2:K", value_render_option="UNFORMATTED_VALUE")
+                records = history[:3]
                 if (len(records) == 3 and records[0][0] == records[1][0]
                         and records[0][3] + records[1][3] == records[2][3]
                         and records[2][2] + records[2][3] == records[2][4]):
                     out["adjustment"] = {"date": records[0][0], "end": records[2][0],
                                          "amount": records[2][3], "original": records[2][2]}
+                import json
+                archives = [out["archive"]] if out.get("archive") else []
+                dividends = []
+                for row in history[62:]:  # closing register starts at row 64
+                    if len(row) < 11 or not isinstance(row[0], int):
+                        continue
+                    months = json.loads(row[10])
+                    if len(months) == 12 and all(m.get("year") == row[0] for m in months):
+                        archives.append(months)
+                        dividends.append({"year":row[0],"gross":row[7],"net":row[8],"asof":row[9]})
+                if archives:
+                    out["archives"] = sorted(archives, key=lambda a:a[0]["year"], reverse=True)
+                    out["archive"] = out["archives"][0]
+                out["dividend_archives"] = dividends
             except Exception as error:
                 print("WARN: adjustment unavailable", type(error).__name__)
         ex_names = "·".join(c["name"] for c in excluded)

@@ -357,6 +357,10 @@ def main():
                 meta.pop(b, None)
 
     code = _code_fingerprint()
+    if prev and str(prev.get("updated_at", ""))[:4] != str(now.year):
+        # A December cache is not a source for January cards or date-dependent blocks.
+        meta = {}
+        prev = {k: prev[k] for k in ("real_estate", "cities") if k in prev}
     if prev and prev.get("_code") != code:
         print(f"INFO: 시트 파싱 코드가 바뀌었습니다({prev.get('_code')} -> {code}) "
               f"— 수명이 남은 블록도 전부 다시 읽습니다")

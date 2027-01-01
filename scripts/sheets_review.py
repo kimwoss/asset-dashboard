@@ -14,7 +14,7 @@ import sheets_fire
 
 SPREADSHEET_ID = sheets_fire.SPREADSHEET_ID
 TAB = "연간리뷰"
-BLOCK = "A1:AZ32"
+BLOCK = "1:30"
 YEAR_ROW = 0                 # 0-indexed
 BEST_ROWS = range(1, 18)     # 2~18행 (베스트 카테고리)
 MONTH_ROWS = range(18, 30)   # 19~30행 (1~12월)
@@ -69,7 +69,7 @@ def fetch_review() -> Dict[str, Any]:
             print("WARN: 연간 리뷰 데이터 없음")
             return {}
         print(f"OK: 연간 리뷰 {len(years)}개년 ({years[-1]}~{years[0]})")
-        return {"years": years, "byYear": by_year}
+        return {"years": years, "byYear": by_year, "header_years": list(year_columns(grid[0]))}
     except Exception as e:  # noqa: BLE001
         print(f"WARN: 연간 리뷰 읽기 실패 ({type(e).__name__}: {e})")
         return {}

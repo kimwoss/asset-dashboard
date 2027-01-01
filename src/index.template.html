@@ -246,6 +246,7 @@
   </section>
 
   <section class="card" id="sp-archive" hidden>
+    <div class="seg" id="archive-years" style="flex-wrap:wrap"></div>
     <h2 id="sp-archive-year"></h2>
     <div class="tbl-scroll"><table id="sp-archive-table"></table></div>
     <div class="goal-sub">과거 장부 기준 · 투자와 기타 자금이동 제외 · 단위 원</div>
@@ -280,7 +281,7 @@
   </section>
 
   <section class="card">
-    <h2>계획대로 세팅했을 때 예상 건강보험료 <span class="cf-tag">2027년 기준</span></h2>
+    <h2>계획대로 세팅했을 때 예상 건강보험료 <span class="cf-tag" id="health-rate-year">2027년 기준</span></h2>
     <div id="cf-hi"></div>
     <div class="goal-sub" id="cf-hi-note" style="margin-top:12px"></div>
   </section>
@@ -340,6 +341,7 @@
 
 <div id="tab-review" style="display:none">
   <div class="seg" id="review-years" style="flex-wrap:wrap"></div>
+  <p class="goal-sub" id="review-empty" hidden></p>
   <section class="card" id="review-best-card">
     <h2 id="review-best-h2">올해의 베스트</h2>
     <div class="rv-grid" id="review-best"></div>
