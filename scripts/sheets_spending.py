@@ -28,7 +28,7 @@
 섞여 들어와 월평균을 통째로 무너뜨리기 때문이다. 뺀 값은 버리지 않고 excluded로 넘겨
 표 하단에서 대조할 수 있게 한다.
 """
-from datetime import date
+from datetime import date, timedelta
 from typing import Any, Dict, List, Optional
 
 import sheets_fire  # 인증·스프레드시트 ID 재사용
@@ -75,13 +75,27 @@ def _cell(row: List, c0: int) -> Any:
     return row[c0] if len(row) > c0 else ""
 
 
+def archived_spending(grid):
+    """Past ledger has 12 seven-column blocks, with negative cash outflows."""
+    rows = []
+    for i in range(12):
+        start = i * 7
+        month = date(1899, 12, 30) + timedelta(days=int(grid[0][start + 1]))
+        if month.month != i + 1 or (rows and month.year != rows[0]["year"]):
+            raise ValueError("Archive month mismatch")
+        income = grid[3][start+2]
+        other, total = grid[12][start+6], grid[14][start+6]
+        if grid[12][start+5] != "기타" or grid[14][start+5] != "총 지출":
+            raise ValueError("Unexpected archive layout")
+        rows.append({"year": month.year, "month": i+1, "income": round(income),
+                     "expense": round(other-total)})
+    return rows
+
+
 def fetch_spending(today: Optional[date] = None) -> Dict[str, Any]:
     """{year, months, categories, excluded, extra, total} — 실패 시 {} (탭만 숨김)."""
     today = today or date.today()
     try:
-        if today.year < 2026:
-            print("WARN: 시각화 블록은 2026년 전용 — 월간 생활비 생략")
-            return {}
         import gspread
         gc = sheets_fire._authorize(gspread)
         if gc is None:
@@ -115,9 +129,12 @@ def fetch_spending(today: Optional[date] = None) -> Dict[str, Any]:
             return {}
 
         # 표시 구간: 1월 ~ 이번 달 (미래 달은 0이라 뺀다)
-        last_m = MONTHS if today.year > 2026 else min(today.month, MONTHS)
+        first = date(1899, 12, 30) + timedelta(days=int(grid[hr][MONTH_COL_FIRST]))
+        if first.year != today.year or first.month != 1:
+            raise ValueError("Ledger calendar not rolled over")
+        last_m = today.month
         cols = [MONTH_COL_FIRST + i for i in range(last_m)]
-        months = [f"2026-{i+1:02d}" for i in range(last_m)]
+        months = [f"{today.year}-{i+1:02d}" for i in range(last_m)]
 
         spend: List[Dict] = []
         excluded: List[Dict] = []
@@ -160,10 +177,11 @@ def fetch_spending(today: Optional[date] = None) -> Dict[str, Any]:
         # 마지막이 7월(이미 마감)이 되고, 그대로 두면 마감된 7월이 평균에서 빠진다.
         # 진행 중인 달은 '올해이면서 이번 달'뿐이니 여기서 세어 넘긴다.
         closed = sum(1 for i in range(last_m)
-                     if not (today.year == 2026 and i + 1 == today.month))
+                     if not (i + 1 == today.month))
 
         out = {
-            "year": 2026,
+            "year": today.year,
+            "pending": not any(total),
             "months": months,
             "categories": spend,
             "excluded": excluded,
@@ -171,9 +189,26 @@ def fetch_spending(today: Optional[date] = None) -> Dict[str, Any]:
             "total": total,
             "closed": closed,          # 월평균 분모 (진행 중인 달 제외)
         }
+        archive = next((w for w in sheets if w.title == "과거"), None)
+        if archive:
+            try:
+                out["archive"] = archived_spending(archive.get("A5:CG19", value_render_option="UNFORMATTED_VALUE"))
+            except Exception as error:
+                print("WARN: archive unavailable", type(error).__name__)
+        adjustments = next((w for w in sheets if w.title == "결산조정"), None)
+        if adjustments:
+            try:
+                records = adjustments.get("A2:E4", value_render_option="UNFORMATTED_VALUE")
+                if (len(records) == 3 and records[0][0] == records[1][0]
+                        and records[0][3] + records[1][3] == records[2][3]
+                        and records[2][2] + records[2][3] == records[2][4]):
+                    out["adjustment"] = {"date": records[0][0], "end": records[2][0],
+                                         "amount": records[2][3], "original": records[2][2]}
+            except Exception as error:
+                print("WARN: adjustment unavailable", type(error).__name__)
         ex_names = "·".join(c["name"] for c in excluded)
         print(f"OK: 월간 생활비 {last_m}개월 · 카테고리 {len(spend)}종 · "
-              f"{months[-1]} {total[-1]/1e4:,.0f}만원"
+              f"{months[-1]}"
               + (f" ({ex_names} 제외)" if excluded else ""))
         return out
     except Exception as e:  # noqa: BLE001 — 자산추적을 죽이지 않는다
@@ -277,10 +312,7 @@ def fetch_retirement_expense(today: Optional[date] = None) -> Dict[str, Any]:
         if living_detail:
             out["living_detail"] = living_detail       # '생활비' 덩어리를 펼친 세부 (비교용)
             out["living_label"] = LIVING_LABEL
-        print(f"OK: 은퇴 생활비 — 월평균 {s['avg_monthly']/1e4:,.0f}만 · "
-              f"연 {s['annual_budget']/1e4:,.0f}만 (월고정 {s['monthly_fixed']/1e4:,.0f} + "
-              f"연비정기 {annual_irregular/1e4:,.0f})"
-              + (f" · 카테고리예산 {len(category_budget)}종" if category_budget else ""))
+        print("OK: 은퇴 생활비 확인")
         return out
     except Exception as e:  # noqa: BLE001
         print(f"WARN: 은퇴 생활비 읽기 실패 ({type(e).__name__}: {e})")

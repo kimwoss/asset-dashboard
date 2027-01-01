@@ -39,7 +39,7 @@ def _num(v: Any) -> float:
 def fetch_annual_flow() -> Optional[List[Dict[str, Any]]]:
     """[{year, months, income, expense}] — 연도 내림차순. 실패/미입력 시 [].
 
-    소득과 지출이 모두 채워진 행만 낸다. 2024·2023처럼 자리만 잡아 둔 빈 행은
+    소득 또는 지출이 있는 행만 낸다. 2024·2023처럼 자리만 잡아 둔 빈 행은
     건너뛴다 — 0원으로 그리면 그 해에 한 푼도 안 쓴 것처럼 보인다.
     """
     try:
@@ -56,7 +56,7 @@ def fetch_annual_flow() -> Optional[List[Dict[str, Any]]]:
             row = (list(row) + [""] * 5)[:5]
             year = int(_num(row[0]))
             income, expense = _num(row[2]), _num(row[3])
-            if not (1900 < year < 2200) or income <= 0 or expense <= 0:
+            if not (1900 < year < 2200) or (income == 0 and expense == 0):
                 continue
             months = int(_num(row[1])) or 12
             out.append({

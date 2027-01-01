@@ -4,9 +4,7 @@
 돈만이 아닌 삶의 기록 — 연도별 베스트 여행지·카페·술·책·영화·음악·모먼트·프로젝트와
 월별 추억. 두 사람만의 유일무이한 탭.
 
-시트 구조: 1행에 연도 헤더가 두 칸 간격으로(2026=C, 2025=E, …, 2021=M). 각 연도는
-'열 쌍' 하나를 차지한다(2026=C·D, 2025=E·F, …). 두 칸에 서로 다른 항목이 들어가기도
-하고(취향 둘) 같은 값이 중복되기도 해서, 두 칸의 고유한 값만 모아 합친다.
+첫 행의 연도 헤더로 두 열씩 묶고 중복 내용을 제거한다.
   2~18행  베스트 OO (17개 카테고리, B열 라벨)
   19~30행 1월~12월 추억 (B열 라벨)
 """
@@ -16,13 +14,19 @@ import sheets_fire
 
 SPREADSHEET_ID = sheets_fire.SPREADSHEET_ID
 TAB = "연간리뷰"
-BLOCK = "A1:N32"
+BLOCK = "A1:AZ32"
 YEAR_ROW = 0                 # 0-indexed
 BEST_ROWS = range(1, 18)     # 2~18행 (베스트 카테고리)
 MONTH_ROWS = range(18, 30)   # 19~30행 (1~12월)
 # 연도 → 열 쌍 (0-indexed). 헤더는 첫 칸에만 있고 데이터는 두 칸에 걸친다.
-YEAR_COLS = {2026: (2, 3), 2025: (4, 5), 2024: (6, 7),
-             2023: (8, 9), 2022: (10, 11), 2021: (12, 13)}
+def year_columns(header):
+    import re
+    result = {}
+    for i, value in enumerate(header):
+        match = re.fullmatch(r"(20[0-9]{2})년?", str(value).strip())
+        if match:
+            result[int(match[1])] = (i, i + 1)
+    return result
 
 
 def _merge(grid: List[List], row: int, cols) -> str:
@@ -51,7 +55,7 @@ def fetch_review() -> Dict[str, Any]:
 
         years: List[int] = []
         by_year: Dict[str, Any] = {}
-        for year, cols in sorted(YEAR_COLS.items(), reverse=True):
+        for year, cols in sorted(year_columns(grid[0]).items(), reverse=True):
             best = [{"label": label(r), "text": _merge(grid, r, cols)} for r in BEST_ROWS]
             best = [b for b in best if b["label"] and b["text"]]
             months = [{"label": label(r), "text": _merge(grid, r, cols)} for r in MONTH_ROWS]

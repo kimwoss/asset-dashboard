@@ -12,8 +12,9 @@
 실패는 파이프라인을 죽이지 않는다 — 예외 시 {} 반환, 대시보드는 금융자산 탭만 비운다.
 """
 import os
+from decimal import Decimal, ROUND_HALF_UP
 import re
-from datetime import date, timedelta
+from datetime import date, timedelta, datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -125,7 +126,7 @@ def fetch_holdings(with_dividends: bool = True, today: Optional[date] = None) ->
     with_dividends=False — 배당(yfinance 이력 조회)을 건너뛴다. 30분마다 도는
     실시간 시세 잡용: 배당은 분기 단위로 바뀌므로 매번 조회할 이유가 없다.
     """
-    today = today or date.today()
+    today = today or datetime.now(timezone(timedelta(hours=9))).date()
     year = today.year
     try:
         import gspread
@@ -164,7 +165,7 @@ def fetch_holdings(with_dividends: bool = True, today: Optional[date] = None) ->
                 continue  # 빈 행
             if not isinstance(r[9], (int, float)):
                 raise ValueError("Missing or invalid account valuation")
-            value_krw = round(r[9])
+            value_krw = int(Decimal(str(r[9])).to_integral_value(rounding=ROUND_HALF_UP))
             price = _num(r[7])
             qty_n = _num(qty)
 
@@ -210,7 +211,20 @@ def fetch_holdings(with_dividends: bool = True, today: Optional[date] = None) ->
             return {}
         # This reader also runs in a public repository; do not log totals.
         print(f"OK: 금융자산 {len(holdings)}건 · 배당 {'포함' if with_dividends else '생략'}")
-        return {"fx": round(fx, 2), "year": year, "holdings": holdings}
+        result = {"fx": round(fx, 2), "year": year, "holdings": holdings}
+        if year > 2026 and with_dividends:
+            try:
+                import crypto_util, json
+                path = Path(__file__).resolve().parents[1] / "config" / "closing-2026.enc"
+                archived = json.loads(crypto_util.decrypt_bytes(path.read_text(encoding="utf8"),
+                                      crypto_util.get_passphrase()))["financial"]
+                if archived["year"] == 2026 and archived["holdings"]:
+                    result["dividend_archive"] = {
+                        "year": 2026, "gross": sum(h["div_krw"] for h in archived["holdings"]),
+                        "net": sum(h["div_net_krw"] for h in archived["holdings"])}
+            except Exception as error:
+                print("WARN: dividend archive unavailable", type(error).__name__)
+        return result
     except Exception as e:  # noqa: BLE001
         print(f"WARN: ★주식계좌 읽기 실패 ({type(e).__name__}: {e}) — 금융자산 탭 생략")
         return {}

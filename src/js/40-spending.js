@@ -258,6 +258,25 @@ function renderSpending(sp, liabs) {
   const tabBtn = document.querySelector('.tab[data-tab="spending"]');
   if (!sp || !sp.categories || !sp.categories.length) { if (tabBtn) tabBtn.style.display = "none"; return; }
 
+  if (tabBtn) tabBtn.style.display = "";
+  const archive = sp.archive || [];
+  document.getElementById("sp-archive").hidden = !archive.length;
+  if (archive.length) {
+    const money = value => value.toLocaleString("ko-KR");
+    document.getElementById("sp-archive-year").textContent = archive[0].year + "년 월별 결산";
+    document.getElementById("sp-archive-table").innerHTML =
+      "<thead><tr><th>월</th><th>소득</th><th>지출</th><th>순잉여</th></tr></thead><tbody>" +
+      archive.map(r => `<tr><td>${Number(r.month)}월</td><td>${money(r.income)}</td><td>${money(r.expense)}</td><td>${money(r.income-r.expense)}</td></tr>`).join("") + "</tbody>";
+  }
+  for (const id of ["sp-bars", "sp-donuts", "sp-table"]) {
+    document.getElementById(id).closest("section").hidden = !!sp.pending;
+  }
+  if (sp.pending) {
+    document.getElementById("sp-kpis").innerHTML = kpiCard(sp.year + "년 생활비", "입력 대기", "첫 지출이 기록되면 월별 내역을 표시합니다.");
+    for (const id of ["sp-retire-card","sp-bridge-card"]) document.getElementById(id).style.display = "none";
+    return;
+  }
+
   const months = sp.months.map(k => ({ key: k, label: `${+k.slice(5)}월` }));
   const n = months.length;
   const series = sp.categories.map((c, i) => ({ label: c.name, color: spColor(c.name, i), values: c.values }));
@@ -278,7 +297,7 @@ function renderSpending(sp, liabs) {
   const curTag = inProgress ? " · 진행 중" : " · 마감";
   let cards = kpiCard(`${months[n - 1].label} 생활비`, fmtMan(cur),
     closed.length ? `<span class="${dv <= 0 ? "delta-up" : "delta-down"}">${dv >= 0 ? "▲" : "▼"} ${Math.abs(dv).toFixed(0)}%</span> vs 월평균${curTag}` : "진행 중", true);
-  cards += kpiCard("월평균", fmtMan(avg), `${months[0].label}~${months[cn - 1].label} 마감 ${closed.length}개월`);
+  cards += kpiCard("월평균", closed.length ? fmtMan(avg) : "마감 전", `${months[0].label}~${months[cn - 1].label} 마감 ${closed.length}개월`);
   cards += kpiCard(`${sp.year}년 누적`, fmtMan(ytd), `${n}개월 합계`);
   document.getElementById("sp-kpis").innerHTML = cards;
 
@@ -304,7 +323,7 @@ function renderSpending(sp, liabs) {
     const isCur = selMonth === n - 1;
     donutOf(months[selMonth].label, isCur && inProgress ? "진행 중" : "마감",
             c => c.values[selMonth] || 0);
-    donutOf("월평균", `${months[0].label}~${months[cn - 1].label} 마감 ${cn}개월`,
+    if (nClosed) donutOf("월평균", `${months[0].label}~${months[cn - 1].label} 마감 ${cn}개월`,
             c => c.values.slice(0, cn).reduce((a, b) => a + b, 0) / cn);
     noteEl.innerHTML =
       "월평균은 마감된 달만 반영 — 가운데 금액이 '보통 달' 기준선입니다."
@@ -334,7 +353,7 @@ function renderSpending(sp, liabs) {
   // 급여에서 원천공제되는 건보·국민연금이 안 보이고, 전세라 월세도 0이다. 반면 은퇴 계획은
   // 살아가는 데 드는 모든 돈을 담는다. 그래서 이름만 맞추면 안 되고 성격까지 갈라줘야 한다.
   const jeonse = jeonseInterest(liabs);
-  const norm = buildStdCompare(sp, sp.retire, cn, jeonse.monthly);
+  const norm = nClosed ? buildStdCompare(sp, sp.retire, cn, jeonse.monthly) : null;
   document.getElementById("sp-retire-card").style.display = norm ? "" : "none";
   document.getElementById("sp-bridge-card").style.display = norm ? "" : "none";
   if (norm) {
@@ -504,26 +523,26 @@ function cfDividends(fin) {
   return { taxable: out, shelter };
 }
 
-/* ---- 은퇴 후 지역가입자 건강보험료 (2026년 기준) ----------------------------
+/* ---- 은퇴 후 지역가입자 건강보험료 (2027년 기준) ----------------------------
    은퇴하면 직장가입자 자격을 잃고 지역가입자가 된다. 지역가입자 보험료는
      건강보험료 = 소득보험료(소득월액 × 7.19%) + 재산보험료(재산점수 × 211.5원)
-     장기요양보험료 = 건강보험료 × (0.9448% ÷ 7.19%)
+     장기요양보험료 = 건강보험료 × (0.9994% ÷ 7.19%)
    근거: 국민건강보험법 시행령 별표4 '재산보험료부과점수의 산정방법'(개정 2024.5.7),
-         2026년 보험료율 1만분의 719 · 점수당 211.5원 · 최저 20,160원 · 최고 4,591,740원,
-         2026년 장기요양보험료율 0.9448%(소득 대비, 보건복지부).
+         2027년 보험료율 1만분의 719 · 점수당 211.5원 · 최저 20,160원 · 최고 4,715,790원,
+         2027년 장기요양보험료율 0.9994%(소득 대비, 보건복지부).
    재산은 '세대' 단위로 합산하고 1억원을 기본공제한다. 금융자산(예금·주식)은 재산에 넣지 않는다. */
 const HI = {
-  RATE: 0.0719,                  // 지역가입자 소득보험료율 (2026)
-  POINT: 211.5,                  // 재산 점수당 금액(원, 2026)
-  LTC_OF_INCOME: 0.009448,       // 장기요양보험료율(소득 대비, 2026)
+  RATE: 0.0719,                  // 지역가입자 소득보험료율 (2027)
+  POINT: 211.5,                  // 재산 점수당 금액(원, 2027)
+  LTC_OF_INCOME: 0.009994,       // 장기요양보험료율(소득 대비, 2027)
   DEDUCT: 100000000,             // 재산 기본공제 1억원 (2024.2~)
-  MIN: 20160, MAX: 4591740,      // 월 건강보험료 하한·상한 (2026)
+  MIN: 20160, MAX: 4715790,      // 월 건강보험료 하한·상한 (2027)
   PUBLIC: 0.69,                  // 공시가격 ÷ 시세 (공동주택 현실화율 ≈69%) — 가정
   FAIR: 0.60,                    // 재산세 공정시장가액비율 (일반)
   JEONSE: 0.30,                  // 임차 보증금·월세(×40)의 재산 반영률
   FIN_EXEMPT: 10000000,          // 1인 금융소득 연 1,000만원 이하는 건보료 소득에서 제외
 };
-HI.LTC_MULT = HI.LTC_OF_INCOME / HI.RATE;   // 건강보험료 대비 장기요양 비율 (2026 ≈13.1%)
+HI.LTC_MULT = HI.LTC_OF_INCOME / HI.RATE;   // 건강보험료 대비 장기요양 비율 (2027 ≈13.9%)
 // 1세대 1주택 재산세 공정시장가액비율 특례 — 공시 3억 이하 43% / 6억 이하 44% / 초과 45%
 HI.fairRate = o => o <= 3e8 ? 0.43 : o <= 6e8 ? 0.44 : 0.45;
 
@@ -703,7 +722,7 @@ function renderCashflow(fin, fire) {
     + `⚠️ <b>전제가 깨지면</b> — 임대소득이 과세로 잡히면 <b>+${fmtWon(hi.rentRisk)}/월</b>, `
     + `배당이 1인 ${fmtMan(HI.FIN_EXEMPT)}을 넘기면 그 사람 배당 전액이 소득에 산입돼 최대 <b>+${fmtWon(hi.divOver)}/월</b>, `
     + `1세대 1주택 공정시장가액비율 특례가 사라져 ${(HI.FAIR*100).toFixed(0)}%로 돌아가면 <b>+${fmtWon(hi.genRisk)}/월</b>(${hi.genGrade.grade}등급)까지 늘 수 있습니다.<br>`
-    + `📐 <b>계산 근거</b> — 국민건강보험법 시행령 별표4(재산보험료부과점수, 60등급) · 2026년 보험료율 ${(HI.RATE*100).toFixed(2)}% · `
+    + `📐 <b>계산 근거</b> — 국민건강보험법 시행령 별표4(재산보험료부과점수, 60등급) · 2027년 보험료율 ${(HI.RATE*100).toFixed(2)}% · `
     + `점수당 ${HI.POINT}원 · 장기요양 ${(HI.LTC_OF_INCOME*100).toFixed(4)}%(건보료의 ${(HI.LTC_MULT*100).toFixed(1)}%) · `
     + `재산 기본공제 1억원 · 최저 ${fmtWon(HI.MIN)}·최고 ${fmtWon(HI.MAX)}. 재산은 세대 합산이며 부채는 차감되지 않습니다.<br>`
     + `공시가격은 시세의 ${(HI.PUBLIC*100).toFixed(0)}%(공동주택 현실화율), 재산세 공정시장가액비율은 1세대 1주택 특례 ${(hi.fair*100).toFixed(0)}%로 가정했습니다 — `

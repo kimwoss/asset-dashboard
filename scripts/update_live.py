@@ -63,7 +63,7 @@ PREV_URL = "https://raw.githubusercontent.com/kimwoss/asset-dashboard/live-data/
 # 값이 아니라 '읽기'를 아끼는 것이므로 페이로드는 항상 완전하다.
 TTL_MIN = {
     # ── T1 실시간 (목표 ≤5분) — 매 실행 ───────────────────────────────────
-    "financial":     0,     # 계좌 평가액. 가격은 quotes.py가 직접 받아 곱한다
+    "financial":     0,     # ★주식계좌 원화 평가액
     "real_estate":   60,    # 금 08시 경계·미갱신이면 아래 refresh_due로 재조회
     "checkpoint":    0,     # 셀 1개라 저렴 + 모닝 리포트를 늦추지 않으려고
     # 뉴스는 RSS 6곳을 두드린다. 주기를 5분으로 당기면서 그대로 두면 언론사에 가는 요청이
@@ -73,19 +73,19 @@ TTL_MIN = {
     # 종전 180분. 가계부를 고치고 3시간 뒤에야 보이는 건 '실시간 대시보드'가 아니다.
     # 블록마다 시트 읽기 1회라, 30분이면 하루 8블록 × 48회 = 384회 — 분당 60회 한도에
     # 비하면 없는 것과 같다. 방금 고친 걸 당장 보려면 live 워크플로를 fresh 입력으로 돌린다.
-    "fire":          30,    # ★종합 목표치. 달성률은 프론트가 순자산으로 재계산
-    "simulation":    30,    # 은퇴 지도 — 경기순환 설정을 바꾸면 30분 내
-    "spending":      30,    # 가계부
+    "fire":          0,    # ★종합 목표치. 달성률은 프론트가 순자산으로 재계산
+    "simulation":    0,    # 은퇴 지도 — 매 수집 시 갱신
+    "spending":      0,    # 가계부
     "annual_flow":   0,    # 연도별 소득·지출
-    "asset_history": 30,
+    "asset_history": 0,
     "balance":        0,    # 월별자산과 부채는 한 번에 검증
     "monthly":        0,
-    "baselines":     30,    # 전일·전월·전년 기준 — 달 바뀜을 놓치지 않게
+    "baselines":     0,    # 전일·전월·전년 기준 — 달 바뀜을 놓치지 않게
     # ── T3 1시간 — 바깥이 하루 몇 번 바뀌는 것 ─────────────────────────────
     "officetel":     60,    # 국토부 실거래 신고. 아래 주석의 API 한도 계산 참고
     # ── T4 3시간 — 사람이 손댈 때만 바뀐다 ────────────────────────────────
     "cities":         30,   # 🌍이주 대시보드 — 원본 수식·현지 물가 변경도 반영
-    "review":        180,   # 연간 리뷰
+    "review":        15,   # 연간 리뷰
     "family":         15,   # 별도 비공개 양가관리 장부
 }
 # 등급을 나누는 기준은 '얼마나 자주 바뀌는가'가 아니라 **'얼마나 어긋나도 되는가'**다.
@@ -125,7 +125,7 @@ def _load_prev():
         return {}, {}
 
 
-def _delta_baselines(today) -> dict:
+def _delta_baselines(today, asset_history=None) -> dict:
     """KPI 전일·전월·전년 기준값 {prev_day, prev_month, prev_year}.
 
     일별 잡(update_data)의 함수를 그대로 빌려 쓴다 — 같은 숫자를 두 벌로 계산하면
@@ -146,7 +146,7 @@ def _delta_baselines(today) -> dict:
         pd_ = ud.prev_day_baseline(today, hist)
 
     py = {}
-    ah = sheets_yearly.fetch_asset_history(today) or {}
+    ah = asset_history or sheets_yearly.fetch_asset_history(today) or {}
     tot = ah.get("totals") or {}
     if tot.get("net", {}).get("y1"):
         py = {"key": ah.get("prev_year") or str(today.year - 1),
@@ -392,6 +392,8 @@ def main():
         refetched.append("financial")
     else:
         financial = prev.get("financial")   # 읽기 실패 → 직전 발행본 유지
+    if financial_read_ok and os.getenv("SYNC_CURRENT_ACCOUNTS") == "1" and os.getenv("GITHUB_REF") == "refs/heads/main":
+        sheets_monthly.write_current_month(financial["holdings"], now.date(), changes_only=True)
     fire          = _block("fire", sheets_fire.fetch_fire_summary)
     monthly       = _block("monthly", sheets_monthly.fetch_monthly, now.date())
     asset_history = _block("asset_history", sheets_yearly.fetch_asset_history, now.date())
@@ -427,7 +429,7 @@ def main():
     # 달이 바뀐 8/1 아침에 '전월'이 아직 6월을 가리키는 문제가 여기서 나왔다(일별 잡 전이라
     # 어제 발행본이 그대로 살아 있어서). 30분 잡이 같이 계산해 달이 바뀌면 곧바로 따라간다.
     # 근거는 일별 잡과 완전히 같은 함수를 쓴다 — 두 벌로 갈라져 어긋나는 일을 만들지 않는다.
-    baselines = _block("baselines", lambda d: _delta_baselines(d), now.date()) or {}
+    baselines = _block("baselines", lambda d: _delta_baselines(d, asset_history), now.date()) or {}
 
     statuses["financial"] = {"state": "ok" if financial_read_ok else "error", "attempted_at": now.isoformat()}
     meta["market"] = datetime.now(KST).isoformat()

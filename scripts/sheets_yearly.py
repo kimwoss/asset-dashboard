@@ -213,6 +213,12 @@ def fetch_asset_history(today: Optional[date] = None) -> Dict[str, Any]:
                 assets[lab] = {"cur": round(_cell(grid, r, cur_c)),
                                "m1": (m_assets.get(lab) or {}).get("m1", 0),
                                "y1": yc(r)}
+        other_rows = [r for r in range(sm.RE_ROW_FIRST, sm.RE_ROW_LAST + 1)
+                      if any(k in _label(grid, r) for k in ("회사주식", "원달러", "외화", "엔화"))]
+        assets["회사주식·외화"] = {
+            "cur": round(sum(_cell(grid, r, cur_c) for r in other_rows)),
+            "m1": m_assets.get("회사주식·외화", {}).get("m1", 0),
+            "y1": round(sum(_cell(ygrid or [], r, y1_c) for r in other_rows))}
         liabilities: Dict[str, Dict] = {}
         for r in sm.LIAB_ROWS:
             lab = _label(grid, r)

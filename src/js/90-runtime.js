@@ -332,6 +332,19 @@ async function render({ skipUnchanged = false } = {}) {
     const date = cols[0], v = Number(cols[cols.length - 1]);
     daily.set(date, (daily.get(date) || 0) + v);
   }
+  const adj = snap.spending?.adjustment;
+  // Apply corrections only to raw historical points. Verified closes take precedence.
+  if (adj && Number.isFinite(adj.amount)) {
+    for (const [date, value] of daily) {
+      if (date >= adj.date && date <= adj.end) daily.set(date, value + adj.amount);
+    }
+  }
+  for (const [day, amount] of Object.entries(snap.monthly?.closes || {})) {
+    if (day < todayKST && Number.isFinite(amount)) daily.set(day, amount);
+  }
+  document.getElementById("closing-note").textContent = adj
+    ? adj.date + " 보유 수량 정정 · " + fmtWon(adj.amount) + " 증액 반영 · 원결산 " + fmtWon(adj.original) + " → 조정 후 " + fmtWon(adj.original + adj.amount)
+    : "";
   const hist = [...daily.entries()].sort((a, b) => a[0] < b[0] ? -1 : 1)
     .map(([date, total]) => ({ date, total }));
 
@@ -394,7 +407,7 @@ async function render({ skipUnchanged = false } = {}) {
   const flow = annualFlow(snap.annual_flow);
   const cur = flow[0];
   if (cur) {
-    cards += kpiCard(`${cur.year}년 저축률`, cur.savingsRate.toFixed(1) + "%",
+    cards += kpiCard(`${cur.year}년 ${cur.year < Number(todayKST.slice(0,4)) ? "결산 " : ""}저축률`, cur.income > 0 ? cur.savingsRate.toFixed(1) + "%" : "소득 미입력",
       `순잉여 ${eokMan(cur.surplus)} · ${cur.months}개월 누계`);
   }
   document.getElementById("kpis").innerHTML = cards;
@@ -406,7 +419,7 @@ async function render({ skipUnchanged = false } = {}) {
     `증감은 <b>최근 발행본${liveAt ? " · " + ageLabel(liveAt) : ""}</b> 값을 아래 시점의 확정치와 비교합니다 — `
     + [
         pd && `<b>전일</b> ${pd.key} 07:30`,
-        pm && `<b>전월</b> ${pm.key} 말${pm.source === "sheet" ? "(★월별자산 소계·부동산 추정가)" : ""}`,
+        pm && `<b>전월</b> ${pm.key} 말${pm.source === "sheet" ? "(★월별자산 마감액)" : ""}`,
         snap.prev_year && `<b>전년</b> ${snap.prev_year.key} 말`,
       ].filter(Boolean).join(" · ")
     + `. 확정치는 매일 아침 07:30에 한 번 찍으며, 직전 미국장 마감 직후라 그 시점에 하루가 닫힙니다.`;
@@ -497,6 +510,10 @@ async function render({ skipUnchanged = false } = {}) {
   // 금융자산 탭 (★주식계좌)
   initTabs();
   renderFinancial(snap.financial);
+  const archived = snap.financial?.dividend_archive;
+  document.getElementById("dividend-archive").textContent = archived
+    ? archived.year + "년 말 보유 수량 기준 배당 추정 · 세전 " + fmtWon(archived.gross) + " · 세후 " + fmtWon(archived.net) + " · 실제 입금액은 증권사 내역에서 확인"
+    : "";
   renderMonthly(snap.monthly);
   renderSpending(snap.spending, snap.liabilities);
   renderCashflow(snap.financial, snap.fire);   // 건보료·목표구성은 은퇴 시점 세팅(CF_OWN_*)+FIRE 목표 기준
@@ -507,8 +524,14 @@ async function render({ skipUnchanged = false } = {}) {
   try { renderFamily(snap.family, { failed: live?._status?.family?.state === "error" }); }
   catch (_) { renderFamily(null, { failed: true }); }
   // 브리핑 맨 위 금융자산 — 현재값은 실시간, 전일은 history, 전월·전년은 asset_history
-  renderCheckpoint(snap.checkpoint,
-    finTodayHtml(snap.financial, finDailyByOwner(histText, todayKST), snap.asset_history));
+  const prior = finDailyByOwner(histText, todayKST);
+  if (prior && prior.date === snap.prev_day?.key && snap.prev_day?.source === "sheet") {
+    for (const owner of Object.keys(prior.owners)) {
+      const close = snap.asset_history?.assets?.["계좌:" + owner]?.m1;
+      if (Number.isFinite(close)) prior.owners[owner] = close;
+    }
+  }
+  renderCheckpoint(snap.checkpoint, finTodayHtml(snap.financial, prior, snap.asset_history));
 
   // 상세 테이블 (자산 + 부채) — 비고 대신 전월·전년 대비 증감
   const H = snap.asset_history || {};

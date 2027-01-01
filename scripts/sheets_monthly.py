@@ -221,7 +221,7 @@ def _totals_by_row(holdings: List[Dict], acct_rows: Dict[int, tuple]):
     return totals, unmapped, circular
 
 
-def write_current_month(holdings: List[Dict], today: Optional[date] = None) -> bool:
+def write_current_month(holdings: List[Dict], today: Optional[date] = None, *, changes_only=False) -> bool:
     """이번 달 칸에 계좌별 합계 upsert. 성공 시 True."""
     if not holdings:
         return False
@@ -257,9 +257,23 @@ def write_current_month(holdings: List[Dict], today: Optional[date] = None) -> b
         # 말단 계좌 행만, 한 칸씩 (소계·증감률 절대 미접촉)
         cells = [{"range": f"{a1}{row}", "values": [[round(totals.get(row, 0))]]}
                  for row in acct_rows if row not in circular]
+        if changes_only:
+            # Live reads never zero out missing positions or touch closed months.
+            from datetime import datetime, timezone, timedelta
+            if datetime.now(timezone(timedelta(hours=9))).strftime("%Y-%m") != today.strftime("%Y-%m"):
+                return False
+            if circular or set(totals) != set(acct_rows) or any(v < 0 for v in totals.values()):
+                return False
+            values = ws.get(f"{a1}{ACCT_ROW_FIRST}:{a1}{ACCT_ROW_LAST}", value_render_option="FORMULA")
+            if len(values) != ACCT_ROW_LAST - ACCT_ROW_FIRST + 1 or any(
+                    not row or not isinstance(row[0], (float, int)) for row in values):
+                return False
+            cells = [item for item, row in zip(cells, acct_rows)
+                     if round(totals[row]) != values[row - ACCT_ROW_FIRST][0]]
+            if not cells:
+                return True
         ws.batch_update(cells, value_input_option="USER_ENTERED")
-        print(f"OK: ★월별자산 {today:%Y-%m} ({a1}열) 기록 — 계좌 합계 "
-              f"{sum(totals.values())/1e8:.2f}억")
+        print(f"OK: ★월별자산 {today:%Y-%m} 계좌 {len(cells)}건 동기화")
         _invalidate()          # 방금 쓴 값을 이후 읽기가 보도록
         return True
     except Exception as e:  # noqa: BLE001
@@ -347,7 +361,7 @@ def fetch_asset_history(today: Optional[date] = None) -> Dict[str, Any]:
         cur_col = month_col(today.year, today.month)
         py, pm = (today.year - 1, 12) if today.month == 1 else (today.year, today.month - 1)
         prev_col = month_col(py, pm)
-        year_col = max(ANNUAL_COLS)  # 2025 = J열 (index 9)
+        year_col = month_col(today.year - 1, 12) or max(ANNUAL_COLS)
 
         assets: Dict[str, Dict] = {}
         # 계좌 소유자별 합 (3~15행)
@@ -392,8 +406,8 @@ def fetch_asset_history(today: Optional[date] = None) -> Dict[str, Any]:
                   for k, r in SUMMARY_ROWS.items()}
 
         print(f"OK: 자산 이력 — 자산 {len(assets)}종 · 부채 {len(liabilities)}종 "
-              f"(전월 {py}-{pm:02d} · 전년 {ANNUAL_COLS[year_col]})")
-        return {"prev_month": f"{py}-{pm:02d}", "prev_year": ANNUAL_COLS[year_col],
+              f"(전월 {py}-{pm:02d} · 전년 {str(today.year - 1)})")
+        return {"prev_month": f"{py}-{pm:02d}", "prev_year": str(today.year - 1),
                 "assets": assets, "liabilities": liabilities, "totals": totals}
     except Exception as e:  # noqa: BLE001
         print(f"WARN: 자산 이력 읽기 실패 ({type(e).__name__}: {e})")
@@ -434,9 +448,22 @@ def fetch_monthly(today: Optional[date] = None) -> Dict[str, Any]:
             "values": [round(cell(row, c)) for c in cols],
         } for row, (name, owner) in acct_rows.items()]
 
-        total = sum(a["values"][-1] for a in accounts) if periods else 0
-        print(f"OK: 월별 이력 {len(periods)}기간 · 최신 {total/1e8:.2f}억")
-        return {"periods": periods, "accounts": accounts}
+        print(f"OK: 월별 이력 {len(periods)}기간")
+        result = {"periods": periods, "accounts": accounts}
+        # Ledger closes supersede historical prices, without changing the encrypted raw history.
+        import calendar
+        closes = {}
+        for period, col in zip(periods, cols):
+            key = period["key"]
+            if len(key) == 4:
+                key += "-12"
+            if key >= today.strftime("%Y-%m"):
+                continue
+            year, month = map(int, key.split("-"))
+            if cell(38, col) > 0:
+                closes[f"{key}-{calendar.monthrange(year, month)[1]:02d}"] = round(cell(38, col))
+        result["closes"] = closes
+        return result
     except Exception as e:  # noqa: BLE001
         print(f"WARN: 월별 이력 읽기 실패 ({type(e).__name__}: {e})")
         return {}

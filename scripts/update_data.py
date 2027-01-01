@@ -68,19 +68,13 @@ def fetch_security_prices(tickers):
 
 
 def prev_month_baseline(today, hist_path):
-    """전월 말 기준 {key, net_krw, gross_krw, debt_krw, source}. 없으면 {}.
-
-    KPI를 '어제 대비'가 아니라 '전월 대비'로 읽기 위한 기준값. 자산은 하루 단위로는
-    거의 움직이지 않아 어제 대비는 노이즈였다.
-
-    1순위 history.csv의 전월 마지막 실측 행 — 지금 값과 완전히 같은 방식으로 계산돼
-           비교가 깨끗하다. 일별 기록을 2026-07-15에 시작했으므로 2026-08부터 가능.
-    2순위 ★월별자산 전월 소계 — 그 전까지의 유일한 과거값. 시트는 부동산을 추정으로
-           굴리므로 우리 평가액과 계통 오차가 있다 (source로 표시해 밝힌다).
-    """
+    """Use the closed monthly ledger first, then the last recorded daily balance."""
     y, m = (today.year - 1, 12) if today.month == 1 else (today.year, today.month - 1)
     key = f"{y}-{m:02d}"
 
+    close = sheets_monthly.month_summary(y, m)
+    if close:
+        return {"key": key, "source": "sheet", **{k + "_krw": round(v) for k, v in close.items()}}
     # 1순위 — 우리 실측
     if hist_path.exists():
         by_date = {}
@@ -101,14 +95,7 @@ def prev_month_baseline(today, hist_path):
                     "gross_krw": round(last["gross"]), "debt_krw": round(last["debt"]),
                     "net_krw": round(last["gross"] - last["debt"])}
 
-    # 2순위 — 시트 소계
-    s = sheets_monthly.month_summary(y, m)
-    if not s:
-        print(f"WARN: {key} 기준값 없음 — 전월 대비 생략")
-        return {}
-    return {"key": key, "source": "sheet",
-            "gross_krw": round(s["gross"]), "debt_krw": round(s["debt"]),
-            "net_krw": round(s["net"])}
+    return {}
 
 
 def prev_day_baseline(today, hist_path):
@@ -117,6 +104,12 @@ def prev_day_baseline(today, hist_path):
     history.csv의 asset/liability 행(일별 실측)만 센다. 일별 기록을 2026-07-15에 시작했으므로
     그 이후로 하루라도 지나면 채워진다. 오늘 자 행을 다시 쓰기 전에 호출해야 한다.
     """
+    if today.day == 1:
+        yesterday = today - timedelta(days=1)
+        close = sheets_monthly.month_summary(yesterday.year, yesterday.month)
+        if close:
+            return {"key": yesterday.isoformat(), "source": "sheet",
+                    **{k + "_krw": round(v) for k, v in close.items()}}
     today_str = today.strftime("%Y-%m-%d")
     if not hist_path.exists():
         return {}

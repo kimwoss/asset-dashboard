@@ -277,11 +277,11 @@ function renderAnnualFlow(rows, sourceTime) {
     `<thead><tr><th>연도</th><th class="num">총소득</th><th class="num">총지출<span class="th-sub">투자 제외</span></th>
        <th class="num">순잉여자금</th><th class="num">저축률</th><th class="num">월평균 지출</th></tr></thead>
      <tbody>${list.map(r => `<tr>
-       <td>${r.year}${r.partial ? `<span class="th-sub">1~${r.months}월</span>` : ""}${/보정 추정/.test(r.note) ? '<span class="th-sub">보정 추정</span>' : ""}</td>
+       <td>${r.year}${r.partial ? `<span class="th-sub">${r.months}개월</span>` : ""}${/보정 추정/.test(r.note) ? '<span class="th-sub">보정 추정</span>' : ""}</td>
        <td class="num">${man(r.income)}</td>
        <td class="num">${man(r.expense)}</td>
        <td class="num flow-surplus ${r.surplus >= 0 ? "delta-up" : "delta-down"}">${man(r.surplus)}</td>
-       <td class="num flow-rate">${r.savingsRate.toFixed(1)}%</td>
+       <td class="num flow-rate">${r.income > 0 ? r.savingsRate.toFixed(1) + "%" : "—"}</td>
        <td class="num">${man(r.monthlyExpense)}</td></tr>`).join("")}</tbody>`;
 
   // 해마다 가계부 양식이 달라 집계 근거가 다르다. 비교할 때 알고 봐야 하는 것만 적는다.
@@ -296,7 +296,7 @@ function annualFlowNote(list, sourceTime) {
   const asof = stamp == null ? "조회 시각 미제공" : new Intl.DateTimeFormat("ko-KR", {
     timeZone:"Asia/Seoul",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false
   }).format(stamp) + " KST";
-  return "투자·원금 상환·계좌이체는 지출에서 제외합니다."
+  return "2026년부터 대출 납부액을 포함하고 투자·기타 자금이동은 제외합니다."
     + (corrected.length ? corrected.join("·")+"년은 누락 고정비를 복원한 보정 추정치입니다." : "")
     + (list.some(r => /보정 추정/.test(r.note) && /결혼/.test(r.note)) ? " 2022년 결혼 관련 수입·지출은 별도입니다." : "")
     + (caveat.length ? caveat.join("·")+"년은 누락 항목으로 지출 과소 집계 가능성이 있습니다." : "")
